@@ -49,7 +49,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .biz-fields{flex:1;display:flex;flex-direction:column;gap:7px}
 .biz-fields input{padding:7px 10px;border:1px solid #e2e8f0;border-radius:7px;font-size:13px;color:#1a1a1a;background:#fafafa;font-family:inherit;width:100%}
 .items-hdr{display:grid;grid-template-columns:1fr 52px 68px 32px;gap:5px;font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;padding:0 2px;margin-bottom:6px}
-.item-row{display:grid;grid-template-columns:1fr 52px 68px 32px;gap:5px;margin-bottom:7px;align-items:center}
+.item-row{display:grid;grid-template-columns:1fr 52px 68px 30px 32px;gap:5px;margin-bottom:7px;align-items:center}
 .item-row input{padding:7px 8px;border:1px solid #e2e8f0;border-radius:7px;font-size:13px;color:#1a1a1a;background:#fafafa;width:100%;font-family:inherit}
 .item-del{background:none;border:none;cursor:pointer;color:#cbd5e1;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0;width:32px;height:32px;border-radius:6px}
 .item-del:active{background:#fee2e2;color:#ef4444}
@@ -321,7 +321,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
       <div id="items-list"></div>
       <button class="add-item-btn" onclick="addItem()">＋ Add item manually</button>
       <div class="totals">
-        <div class="tax-wrap"><label>Tax %</label><input type="number" id="tax-rate" value="0" min="0" max="100" step="0.1" oninput="recalc()"></div><input type="hidden" id="inv-svc-fee" value="0">
+        <div class="tax-wrap"><label>Tax %</label><input type="number" id="tax-rate" value="0" min="0" max="100" step="0.1" oninput="recalc()"><button type="button" onclick="setDefaultTax()" style="background:none;border:1px solid #cbd5e1;border-radius:7px;color:#1a5fa8;font-size:11px;padding:5px 8px;cursor:pointer;white-space:nowrap">Save as default</button></div><input type="hidden" id="inv-svc-fee" value="0">
         <div class="total-line"><span>Subtotal</span><span id="t-sub">$0.00</span></div>
         <div class="total-line"><span>Tax</span><span id="t-tax">$0.00</span></div>
         <div class="total-line grand"><span id="total-label">Total</span><span id="t-grand">$0.00</span></div>
@@ -1314,7 +1314,7 @@ async function newDoc(){
   if(!confirm('Start a new document? Unsaved changes will be lost.'))return;
   items=[];currentDocId=null;payStatus='unpaid';payMethod='';
   ['job-num','due-date','po-num','client-name','client-email','client-phone','client-addr','notes'].forEach(id=>document.getElementById(id).value='');
-  document.getElementById('tax-rate').value='0';
+  document.getElementById('tax-rate').value=getDefaultTax();
   document.getElementById('inv-date').value=new Date().toISOString().split('T')[0];
   setDocType('invoice');setPayStatus('unpaid');
   document.querySelectorAll('.pay-method-btn').forEach(b=>b.classList.remove('active'));
@@ -1483,17 +1483,21 @@ function renderItems(){
   const c=document.getElementById('items-list');c.innerHTML='';
   items.forEach(item=>{
     const row=document.createElement('div');row.className='item-row';
-    row.innerHTML=`<input type="text" placeholder="Description" value="${(item.desc||'').replace(/"/g,'&quot;')}" oninput="upd(${item.id},'desc',this.value)"><input type="number" min="0" step="1" value="${item.qty}" oninput="upd(${item.id},'qty',this.value)" style="text-align:center"><input type="number" min="0" step="0.01" placeholder="0.00" value="${item.price||''}" oninput="upd(${item.id},'price',this.value)"><button class="item-del" onclick="delItem(${item.id})">✕</button>`;
+    row.innerHTML=`<input type="text" placeholder="Description" value="${(item.desc||'').replace(/"/g,'&quot;')}" oninput="upd(${item.id},'desc',this.value)"><input type="number" min="0" step="1" value="${item.qty}" oninput="upd(${item.id},'qty',this.value)" style="text-align:center"><input type="number" min="0" step="0.01" placeholder="0.00" value="${item.price||''}" oninput="upd(${item.id},'price',this.value)"><label title="Taxable" style="display:flex;flex-direction:column;align-items:center;font-size:9px;color:#64748b;font-weight:700"><input type="checkbox" ${item.notax?'':'checked'} onchange="togTax(${item.id},this.checked)" style="width:18px;height:18px;padding:0">TAX</label><button class="item-del" onclick="delItem(${item.id})">✕</button>`;
     c.appendChild(row);
   });recalc();
 }
 
+function getDefaultTax(){try{const v=localStorage.getItem('kpc_default_tax');if(v!==null&&v!=='')return parseFloat(v)||0;}catch(e){}return 8.25;}
+function setDefaultTax(){const r=parseFloat(document.getElementById('tax-rate').value)||0;try{localStorage.setItem('kpc_default_tax',String(r));}catch(e){}toast('Default tax set to '+r+'%');}
+function taxableSub(arr){return (arr||[]).reduce((s,i)=>s+(i.notax?0:(i.qty*(i.price||0))),0);}
+function togTax(id,on){const it=items.find(i=>i.id===id);if(it){it.notax=!on;recalc();}}
 function upd(id,f,v){const it=items.find(i=>i.id===id);if(!it)return;it[f]=f==='desc'?v:parseFloat(v)||0;recalc();}
 function delItem(id){items=items.filter(i=>i.id!==id);renderItems();}
 
 function recalc(){
   const sub=items.reduce((s,i)=>s+(i.qty*(i.price||0)),0);
-  const tax=sub*((parseFloat(document.getElementById('tax-rate').value)||0)/100);
+  const tax=taxableSub(items)*((parseFloat(document.getElementById('tax-rate').value)||0)/100);
   // For warranty jobs (SWO#), subtract service call fee ONLY if there are
   // parts/labor items (not when billing customer just the service call fee)
   const poNum=document.getElementById('po-num')?document.getElementById('po-num').value:'';
@@ -1549,7 +1553,7 @@ function getServiceFeeFromPO(){
 function getForm(){
   const sub=items.reduce((s,i)=>s+(i.qty*(i.price||0)),0);
   const taxRate=parseFloat(document.getElementById('tax-rate').value)||0;
-  const tax=sub*(taxRate/100);
+  const tax=taxableSub(items)*(taxRate/100);
   const poNum=document.getElementById('po-num')?document.getElementById('po-num').value:'';
   const isSWO=poNum.match(/SWO-?\d{5,}/i);
   const onlyScfInForm=items.length>0&&items.every(i=>(i.desc||'').toLowerCase().includes('service call fee')||(i.desc||'').toLowerCase().includes('service fee'));
@@ -1569,6 +1573,7 @@ function getForm(){
     client_name:document.getElementById('client-name').value,
     client_email:document.getElementById('client-email').value,
     client_addr:document.getElementById('client-addr').value,
+    client_phone:document.getElementById('client-phone')?document.getElementById('client-phone').value:'',
     tax_rate:taxRate,
     notes:document.getElementById('notes').value,
     items:items,
@@ -1786,6 +1791,8 @@ function loadDoc(id){
   document.getElementById('client-name').value=doc.client_name||'';
   document.getElementById('client-email').value=doc.client_email||'';
   document.getElementById('client-addr').value=doc.client_addr||'';
+  document.getElementById('client-phone').value=doc.client_phone||'';
+  updatePhoneLink(doc.client_phone||'');
   document.getElementById('tax-rate').value=doc.tax_rate||0;
   document.getElementById('notes').value=doc.notes||'';
   document.getElementById('tech-name').value=doc.technician||'';
@@ -1932,7 +1939,7 @@ async function deleteCustomer(id){
 function buildEmailBody(d){
   const isEst=d.doc_type==='estimate';
   const sub=(d.items||[]).reduce((s,i)=>s+(i.qty*(i.price||0)),0);
-  const tax=sub*(d.tax_rate/100);const grand=sub+tax;
+  const tax=taxableSub(d.items)*(d.tax_rate/100);const grand=sub+tax;
   const line='----------------------------------------';
   let body='KPC PLUMBING\nLicensed - Bonded - Insured\nPhone: 409.553.9241\n';
   if(d.biz_addr)body+=d.biz_addr+'\n';
@@ -2032,7 +2039,7 @@ function buildPDF(){
   const d=getForm();
   const isEst=d.doc_type==='estimate';
   const sub=(d.items||[]).reduce((s,i)=>s+(i.qty*(i.price||0)),0);
-  const tax=sub*(d.tax_rate/100);const grand=sub+tax;
+  const tax=taxableSub(d.items)*(d.tax_rate/100);const grand=sub+tax;
   const yr=new Date().getFullYear();
   let y=50;const lm=50;const pw=515;const r=lm+pw;
   const ac=isEst?[245,158,11]:[26,95,168];
@@ -2141,6 +2148,7 @@ function toast(msg){
 }
 
 // Init
+document.getElementById('tax-rate').value=getDefaultTax();
 addItem('',1,0);
 renderPG();
 setPayStatus('unpaid');
