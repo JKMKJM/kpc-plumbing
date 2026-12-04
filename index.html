@@ -6903,7 +6903,8 @@ async function exportQBIIF(){
     const clientName=(doc.client_name||'').trim();
     if(!clientName)return;
     // Always add the homeowner/client as a customer
-    if(!addedCusts.has(clientName)){
+    {
+      const isNewCust=!addedCusts.has(clientName);
       addedCusts.add(clientName);
       const nameParts=clientName.split(' ');
       const firstName=nameParts[0]||'';
@@ -6933,12 +6934,19 @@ async function exportQBIIF(){
         }
       }
       const phone=(doc.client_phone||'').replace(/[^0-9\(\)\-\.\s]/g,'').trim();
-      iif+=`CUST\t${clientName}\t${firstName}\t${lastName}\t${doc.client_email||''}\t${phone}\t${addrLine1}\t${addrLine2}\t\n`;
+      doc._qb={name:clientName,l1:addrLine1,l2:addrLine2};
+      if(isNewCust)iif+=`CUST\t${clientName}\t${firstName}\t${lastName}\t${doc.client_email||''}\t${phone}\t${addrLine1}\t${addrLine2}\t\n`;
+      // Also write the job (Customer:Job) with the same contact info
+      const jobName=getQBNames(doc).job;
+      if(jobName&&!addedCusts.has(jobName)){
+        addedCusts.add(jobName);
+        iif+=`CUST\t${jobName}\t${firstName}\t${lastName}\t${doc.client_email||''}\t${phone}\t${addrLine1}\t${addrLine2}\t\n`;
+      }
     }
   });
 
   // ---- TRANSACTIONS ----
-  iif+='\n!TRNS\tTRNSTYPE\tDATE\tACCNT\tNAME\tAMOUNT\tMEMO\n';
+  iif+='\n!TRNS\tTRNSTYPE\tDATE\tACCNT\tNAME\tAMOUNT\tMEMO\tADDR1\tADDR2\tADDR3\n';
   iif+='!SPL\tTRNSTYPE\tDATE\tACCNT\tNAME\tAMOUNT\tINVITEM\tQNTY\tPRICE\tMEMO\n';
   iif+='!ENDTRNS\n';
 
@@ -6954,7 +6962,8 @@ async function exportQBIIF(){
     const notes=(doc.notes||'').replace(/\t/g,' ').replace(/\n/g,' ').substring(0,80);
     const memo=(kpcRef+(notes?' | '+notes:'')).substring(0,100);
 
-    iif+=`TRNS	${trnsType}	${date}	${acct}	${job}	${total.toFixed(2)}	${memo}\n`;
+    const qb=doc._qb||{};
+    iif+=`TRNS\t${trnsType}\t${date}\t${acct}\t${job}\t${total.toFixed(2)}\t${memo}\t${qb.name||''}\t${qb.l1||''}\t${qb.l2||''}\n`;
 
     const items=doc.items||[];
     if(items.length>0){
