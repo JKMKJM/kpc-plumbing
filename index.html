@@ -6948,7 +6948,7 @@ async function exportQBIIF(){
     const{job}=getQBNames(doc);
     const date=formatQBDate(doc.inv_date||doc.created_at);
     const total=doc.total||0;
-    const trnsType='INVOICE';
+    const trnsType=isEst?'ESTIMATE':'INVOICE';
     const acct='Accounts Receivable';
     const kpcRef=doc.inv_num?'KPC: '+doc.inv_num:'';
     const notes=(doc.notes||'').replace(/\t/g,' ').replace(/\n/g,' ').substring(0,80);
