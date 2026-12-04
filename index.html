@@ -2490,8 +2490,8 @@ async function addWOToSchedule(data){
 }
 
 // ---- New WO ----
-async function newWO(){
-  if(!confirm('Start a new work order? Unsaved changes will be lost.'))return;
+async function newWO(silent){
+  if(!silent&&!confirm('Start a new work order? Unsaved changes will be lost.'))return;
   woItems=[];woPhotos=[];techSigData='';supSigData='';currentWOId=null;quickNotes=[];resetChecklist();
   const ids=['wo-num','wo-date','wo-priority','wo-swo-num','wo-service-fee','wo-appt-date','wo-appt-time','wo-requested-by','wo-department','wo-req-phone','wo-req-email','wo-building','wo-room','wo-floor','wo-address','wo-equip-name','wo-asset-tag','wo-serial','wo-make','wo-model','wo-equip-loc','wo-problem','wo-assigned','wo-start-date','wo-end-date','wo-labor-hrs','wo-work-desc','wo-incomplete-reason','wo-tech-sig-date','wo-supervisor','wo-sup-sig-date'];
   ids.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
@@ -2507,7 +2507,7 @@ async function newWO(){
   renderWOItems();renderWOPhotos();
   const n=await getNextWONumber();
   document.getElementById('wo-num').value=n;
-  toast('New work order — '+n);
+  if(!silent)toast('New work order — '+n);
 }
 
 // ---- Convert WO to Invoice ----
@@ -3174,6 +3174,11 @@ function closeImportWO(){document.getElementById('import-wo-modal').classList.re
 async function autoFillWO(){
   const text=document.getElementById('import-wo-text').value.trim();
   if(!text){toast('Please paste the warranty work order text');return;}
+
+  // Always import into a BRAND NEW work order so a saved one is never overwritten
+  const hasUnsaved=!currentWOId&&(document.getElementById('wo-requested-by').value||document.getElementById('wo-problem').value);
+  if(hasUnsaved&&!confirm('The current work order has unsaved info. Replace it with the imported one?'))return;
+  await newWO(true);
 
   try{
     const parsed={};
