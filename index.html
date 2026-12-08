@@ -1315,6 +1315,7 @@ async function newDoc(){
   items=[];currentDocId=null;payStatus='unpaid';payMethod='';
   ['job-num','due-date','po-num','client-name','client-email','client-phone','client-addr','notes'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('tax-rate').value=getDefaultTax();
+  applyBizSettings();
   document.getElementById('inv-date').value=new Date().toISOString().split('T')[0];
   setDocType('invoice');setPayStatus('unpaid');
   document.querySelectorAll('.pay-method-btn').forEach(b=>b.classList.remove('active'));
@@ -1779,10 +1780,11 @@ function loadDoc(id){
   const doc=allDocs.find(d=>d.id===id);if(!doc)return;
   currentDocId=id;
   setDocType(doc.doc_type||'invoice');
-  document.getElementById('biz-name').value=doc.biz_name||'';
-  document.getElementById('biz-addr').value=doc.biz_addr||'';
-  document.getElementById('biz-phone').value=doc.biz_phone||'';
-  document.getElementById('biz-email').value=doc.biz_email||'';
+  {const _b=getBiz();
+  document.getElementById('biz-name').value=doc.biz_name||_b.name;
+  document.getElementById('biz-addr').value=doc.biz_addr||_b.addr;
+  document.getElementById('biz-phone').value=doc.biz_phone||_b.phone;
+  document.getElementById('biz-email').value=doc.biz_email||_b.email;}
   document.getElementById('inv-num').value=doc.inv_num||'';
   document.getElementById('job-num').value=doc.job_num||'';
   document.getElementById('po-num').value=doc.po_num||'';
@@ -1941,8 +1943,9 @@ function buildEmailBody(d){
   const sub=(d.items||[]).reduce((s,i)=>s+(i.qty*(i.price||0)),0);
   const tax=taxableSub(d.items)*(d.tax_rate/100);const grand=sub+tax;
   const line='----------------------------------------';
-  let body='KPC PLUMBING\nLicensed - Bonded - Insured\nPhone: 409.553.9241\n';
-  if(d.biz_addr)body+=d.biz_addr+'\n';
+  const _b=getBiz();let body=_b.upper+'\nLicensed - Bonded - Insured\nPhone: '+(d.biz_phone||_b.phone)+'\n';
+  if(d.biz_addr||_b.addr)body+=(d.biz_addr||_b.addr)+'\n';
+  if(d.biz_email||_b.email)body+=(d.biz_email||_b.email)+'\n';
   body+='\n'+line+'\n'+(isEst?'ESTIMATE':'INVOICE')+' #'+d.inv_num+'\n';
   if(d.job_num)body+='Job #: '+d.job_num+'\n';
   if(d.po_num)body+='PO #: '+d.po_num+'\n';
@@ -2050,7 +2053,7 @@ function buildPDF(){
   doc.setFont('helvetica','bold');doc.setFontSize(19);doc.setTextColor(...ac);
   doc.text(d.biz_name||'KPC Plumbing',148,y+12);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(100,100,100);
-  if(d.biz_phone)doc.text(d.biz_phone,148,y+26);
+  if(d.biz_phone)doc.text(d.biz_phone+(d.biz_email?'  |  '+d.biz_email:''),148,y+26);
   if(d.biz_addr){d.biz_addr.split('\n').forEach((l,i)=>doc.text(l,148,y+38+i*12));}
   doc.setFont('helvetica','bold');doc.setFontSize(28);doc.setTextColor(...ac);
   doc.text(isEst?'ESTIMATE':'INVOICE',r,y+14,{align:'right'});
@@ -2127,7 +2130,7 @@ function buildPDF(){
   doc.setFillColor(...ac);doc.rect(0,fy-6,6,80,'F');
   doc.setDrawColor(200,215,230);doc.line(lm,fy-2,r,fy-2);
   doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...ac);
-  doc.text('KPC Plumbing  -  Licensed - Bonded - Insured  -  409.553.9241',306,fy+10,{align:'center'});
+  doc.text(getBiz().foot,306,fy+10,{align:'center'});
   doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(100,100,100);
   doc.text('Texas State Board of Plumbing Examiners  -  7915 Cameron Road, Austin, Texas 78754  -  (800) 845-6584',306,fy+22,{align:'center'});
   doc.setFontSize(7);doc.setTextColor(150,150,150);
@@ -2796,7 +2799,7 @@ function emailWO(){
   const d=getWOForm();
   const total=woItems.reduce((s,i)=>s+(i.qty||0)*(i.unitCost||0),0);
   const line='----------------------------------------';
-  let body='KPC PLUMBING\nLicensed - Bonded - Insured\n409.553.9241\n\n'+line+'\n';
+  const _b=getBiz();let body=_b.upper+'\nLicensed - Bonded - Insured\n'+_b.phone+'\n'+(_b.addr1?_b.addr1+'\n':'')+(_b.email?_b.email+'\n':'')+'\n'+line+'\n';
   body+='WORK ORDER #'+d.wo_num+'\n';
   body+='Date: '+d.wo_date+'\nPriority: '+d.priority+'\n';
   if(d.swo_num)body+='SWO #: '+d.swo_num+'\n';
@@ -2838,9 +2841,9 @@ function exportWOPDF(){
 
   // Left side - business info
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...ac);
-  doc.text('KPC PLUMBING',130,y+10);
+  doc.text(getBiz().upper,130,y+10);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(100,100,100);
-  doc.text('Licensed - Bonded - Insured  |  Orange, TX  |  409-553-9241',130,y+24);
+  doc.text(getBiz().sub,130,y+24);
 
   // Right side - WORK ORDER title
   doc.setFont('helvetica','bold');doc.setFontSize(22);doc.setTextColor(...ac);
@@ -3026,7 +3029,7 @@ function exportWOPDF(){
   doc.setFillColor(...ac);doc.rect(0,fy-4,6,50,'F');
   doc.setDrawColor(200,215,240);doc.line(lm,fy,r,fy);
   doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...ac);
-  doc.text('KPC Plumbing  -  Licensed - Bonded - Insured  -  409.553.9241',306,fy+12,{align:'center'});
+  doc.text(getBiz().foot,306,fy+12,{align:'center'});
   doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(120,120,120);
   doc.text('Texas State Board of Plumbing Examiners  -  7915 Cameron Road, Austin, Texas 78754  -  (800) 845-6584',306,fy+24,{align:'center'});
 
@@ -4635,6 +4638,15 @@ async function loadBizSettingsFromCloud(){
   }catch(e){console.error('Load biz settings error:',e);}
 }
 
+function getBiz(){
+  const g=(k,d)=>{try{return localStorage.getItem(k)||d;}catch(e){return d;}};
+  const b={name:g('kpc_biz_name','KPC Plumbing'),phone:g('kpc_biz_phone','409.553.9241'),email:g('kpc_biz_email',''),addr:g('kpc_biz_addr','')};
+  b.addr1=(b.addr||'').replace(/\s*\n\s*/g,', ');
+  b.upper=b.name.toUpperCase();
+  b.sub='Licensed - Bonded - Insured  |  '+(b.addr1?b.addr1+'  |  ':'')+b.phone;
+  b.foot=b.name+'  -  Licensed - Bonded - Insured  -  '+b.phone;
+  return b;
+}
 function applyBizSettings(){
   const name=localStorage.getItem('kpc_biz_name')||'KPC Plumbing';
   const phone=localStorage.getItem('kpc_biz_phone')||'409.553.9241';
@@ -4743,9 +4755,9 @@ async function exportPayrollPDF(){
   doc.setFillColor(...ac);doc.rect(0,0,6,90,'F');
   try{doc.addImage(currentLogoSrc,'JPEG',lm,y-8,72,58);}catch(e){}
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(...ac);
-  doc.text('KPC PLUMBING',122,y+10);
+  doc.text(getBiz().upper,122,y+10);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(100,100,100);
-  doc.text('Licensed - Bonded - Insured  |  409.553.9241',122,y+24);
+  doc.text(getBiz().sub,122,y+24);
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...ac);
   doc.text('WEEKLY PAYROLL REPORT',r,y+14,{align:'right'});
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(80,80,80);
@@ -4878,7 +4890,7 @@ async function exportPayrollPDF(){
   doc.setFillColor(...bg);doc.rect(0,750,612,42,'F');
   doc.setFillColor(...ac);doc.rect(0,750,6,42,'F');
   doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...ac);
-  doc.text('KPC Plumbing  -  Licensed - Bonded - Insured  -  409.553.9241',306,764,{align:'center'});
+  doc.text(getBiz().foot,306,764,{align:'center'});
   doc.setTextColor(120,120,120);
   doc.text('Payroll week: '+week2+' to '+weekEnd2+'  |  Generated: '+new Date().toLocaleString(),306,776,{align:'center'});
 
@@ -7303,9 +7315,9 @@ function generateCompletionReport(){
   doc.setFillColor(...ac);doc.rect(0,0,6,90,'F');
   try{doc.addImage(currentLogoSrc,'JPEG',lm,y-8,72,58);}catch(e){}
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(...ac);
-  doc.text('KPC PLUMBING',122,y+10);
+  doc.text(getBiz().upper,122,y+10);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(100,100,100);
-  doc.text('Licensed · Bonded · Insured  |  409.553.9241',122,y+24);
+  doc.text(getBiz().sub,122,y+24);
   doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(...ac);
   doc.text('JOB COMPLETION REPORT',r,y+14,{align:'right'});
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(80,80,80);
@@ -7461,7 +7473,7 @@ function generateCompletionReport(){
   doc.setFillColor(240,246,255);doc.rect(0,750,612,42,'F');
   doc.setFillColor(...ac);doc.rect(0,750,6,42,'F');
   doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...ac);
-  doc.text('KPC Plumbing · Licensed · Bonded · Insured · 409.553.9241',306,764,{align:'center'});
+  doc.text(getBiz().foot,306,764,{align:'center'});
   doc.setTextColor(120,120,120);
   doc.text('Texas State Board of Plumbing Examiners · 7915 Cameron Road, Austin, TX 78754 · (800) 845-6584',306,776,{align:'center'});
 
