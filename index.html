@@ -1971,7 +1971,7 @@ function buildEmailBody(d){
   body+=line+'\nSubtotal:  $'+sub.toFixed(2)+'\nTax ('+d.tax_rate+'%):  $'+tax.toFixed(2)+(emailSvcFee2>0?'\nService Call Fee Deducted:  -$'+emailSvcFee2.toFixed(2):'')+'\n'+(isEst?'ESTIMATE TOTAL':'TOTAL')+':  $'+emailGrand2.toFixed(2)+'\n';
   if(d.payment_method)body+='Payment:  '+d.payment_method+(d.paid?' (PAID)':'')+'\n';
   body+=line+'\n\n';
-  if(d.notes)body+=d.notes+'\n\n';
+  if(d.notes)body+='Notes: '+d.notes+'\n\n';
   if(isEst)body+='This estimate is valid for 30 days.\n\n';
   body+=line+'\nTexas State Board of Plumbing Examiners\n7915 Cameron Road, Austin, Texas 78754\n(800) 845-6584\n'+line+'\n(c) '+new Date().getFullYear()+' KPC Plumbing. All rights reserved.';
   return body;
@@ -2128,7 +2128,18 @@ function buildPDF(){
       doc.text('BALANCE DUE: $'+(pdfGrand).toFixed(2),tx,y);
     }
   }
-  if(d.notes){const cleanNotes=d.notes.replace(/\s*This estimate is valid for \d+ days\.?\s*/gi,'').trim();if(cleanNotes){y+=26;doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(120,120,120);doc.text(cleanNotes,lm,y,{maxWidth:pw});}}
+  if(d.notes){const cleanNotes=d.notes.replace(/\s*This estimate is valid for \d+ days\.?\s*/gi,'').trim();if(cleanNotes){
+    y+=28;
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(220,38,38);
+    doc.text('Notes:',lm,y);
+    doc.setFont('helvetica','normal');doc.setFontSize(11);
+    const labelW=doc.getTextWidth('Notes: ')+2;
+    let lines=doc.splitTextToSize(cleanNotes,pw-labelW);
+    const maxLines=Math.max(1,Math.floor((700-y)/14)); // keep clear of the footer
+    if(lines.length>maxLines){lines=lines.slice(0,maxLines);lines[maxLines-1]=lines[maxLines-1].replace(/.{0,3}$/,'...');}
+    lines.forEach((l,i)=>doc.text(l,lm+labelW,y+i*14));
+    y+=(lines.length-1)*14;
+  }}
   if(isEst){y+=18;doc.setFontSize(8);doc.setTextColor(...ac);doc.text('This estimate is valid for 30 days.',lm,y);}
   // Photos not included on invoices
   const fy=726;
