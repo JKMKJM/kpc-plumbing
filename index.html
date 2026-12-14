@@ -187,7 +187,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
   <div style="text-align:center;color:white;margin-bottom:32px">
     <div style="font-size:48px;margin-bottom:10px">🔧</div>
     <div style="font-size:24px;font-weight:800;letter-spacing:1px">KPC PLUMBING</div>
-    <div style="font-size:13px;opacity:.7;margin-top:4px">Licensed · Bonded · Insured</div>
+    <div style="font-size:13px;opacity:.7;margin-top:4px">Licensed · Bonded · Insured · RMP 41715</div>
   </div>
   <div style="background:rgba(255,255,255,.1);border-radius:20px;padding:28px 24px;width:100%;max-width:320px;backdrop-filter:blur(10px)">
     <div style="text-align:center;font-size:15px;color:white;font-weight:600;margin-bottom:20px">Enter PIN to access</div>
@@ -928,7 +928,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
       <div class="card-title">App Info</div>
       <div style="font-size:13px;color:#64748b;line-height:1.8">
         <div>📱 <strong>KPC Plumbing Invoice Manager</strong></div>
-        <div>🔧 Licensed · Bonded · Insured</div>
+        <div>🔧 Licensed · Bonded · Insured · RMP 41715</div>
         <div>📞 409.553.9241</div>
         <div style="margin-top:8px;font-size:11px;color:#94a3b8">© 2025 KPC Plumbing. All rights reserved.</div>
       </div>
@@ -1949,7 +1949,7 @@ function buildEmailBody(d){
   const sub=(d.items||[]).reduce((s,i)=>s+(i.qty*(i.price||0)),0);
   const tax=taxableSub(d.items)*(d.tax_rate/100);const grand=sub+tax;
   const line='----------------------------------------';
-  const _b=getBiz();let body=_b.upper+'\nLicensed - Bonded - Insured\nPhone: '+(d.biz_phone||_b.phone)+'\n';
+  const _b=getBiz();let body=_b.upper+'\nLicensed - Bonded - Insured\nLicense: '+_b.lic+'\nPhone: '+(d.biz_phone||_b.phone)+'\n';
   if(d.biz_addr||_b.addr)body+=(d.biz_addr||_b.addr)+'\n';
   if(d.biz_email||_b.email)body+=(d.biz_email||_b.email)+'\n';
   body+='\n'+line+'\n'+(isEst?'ESTIMATE':'INVOICE')+' #'+d.inv_num+'\n';
@@ -2060,7 +2060,8 @@ function buildPDF(){
   doc.text(d.biz_name||'KPC Plumbing',148,y+12);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(100,100,100);
   if(d.biz_phone)doc.text(d.biz_phone+(d.biz_email?'  |  '+d.biz_email:''),148,y+26);
-  if(d.biz_addr){d.biz_addr.split('\n').forEach((l,i)=>doc.text(l,148,y+38+i*12));}
+  {const _al=d.biz_addr?d.biz_addr.split('\n'):[];_al.forEach((l,i)=>doc.text(l,148,y+38+i*12));
+  doc.setFont('helvetica','bold');doc.text('License: '+getBiz().lic,148,y+38+_al.length*12);}
   doc.setFont('helvetica','bold');doc.setFontSize(28);doc.setTextColor(...ac);
   doc.text(isEst?'ESTIMATE':'INVOICE',r,y+14,{align:'right'});
   doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(80,80,80);
@@ -2823,7 +2824,7 @@ function emailWO(){
   const d=getWOForm();
   const total=woItems.reduce((s,i)=>s+(i.qty||0)*(i.unitCost||0),0);
   const line='----------------------------------------';
-  const _b=getBiz();let body=_b.upper+'\nLicensed - Bonded - Insured\n'+_b.phone+'\n'+(_b.addr1?_b.addr1+'\n':'')+(_b.email?_b.email+'\n':'')+'\n'+line+'\n';
+  const _b=getBiz();let body=_b.upper+'\nLicensed - Bonded - Insured\nLicense: '+_b.lic+'\n'+_b.phone+'\n'+(_b.addr1?_b.addr1+'\n':'')+(_b.email?_b.email+'\n':'')+'\n'+line+'\n';
   body+='WORK ORDER #'+d.wo_num+'\n';
   body+='Date: '+d.wo_date+'\nPriority: '+d.priority+'\n';
   if(d.swo_num)body+='SWO #: '+d.swo_num+'\n';
@@ -2867,7 +2868,7 @@ function exportWOPDF(){
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...ac);
   doc.text(getBiz().upper,130,y+10);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(100,100,100);
-  doc.text(getBiz().sub,130,y+24);
+  drawBizSub(doc,130,y+24);
 
   // Right side - WORK ORDER title
   doc.setFont('helvetica','bold');doc.setFontSize(22);doc.setTextColor(...ac);
@@ -4667,9 +4668,15 @@ function getBiz(){
   const b={name:g('kpc_biz_name','KPC Plumbing'),phone:g('kpc_biz_phone','409.553.9241'),email:g('kpc_biz_email',''),addr:g('kpc_biz_addr','')};
   b.addr1=(b.addr||'').replace(/\s*\n\s*/g,', ');
   b.upper=b.name.toUpperCase();
-  b.sub='Licensed - Bonded - Insured  |  '+(b.addr1?b.addr1+'  |  ':'')+b.phone;
-  b.foot=b.name+'  -  Licensed - Bonded - Insured  -  '+b.phone;
+  b.lic=g('kpc_biz_license','RMP 41715');
+  b.sub='Licensed - Bonded - Insured  |  '+b.lic+'  |  '+(b.addr1?b.addr1+'  |  ':'')+b.phone;
+  b.foot=b.name+'  -  Licensed - Bonded - Insured  -  '+b.lic+'  -  '+b.phone;
   return b;
+}
+function drawBizSub(doc,x,yy){
+  const b=getBiz();
+  doc.text('Licensed - Bonded - Insured  |  '+b.lic,x,yy);
+  doc.text((b.addr1?b.addr1+'  |  ':'')+b.phone,x,yy+12,{maxWidth:270});
 }
 function applyBizSettings(){
   const name=localStorage.getItem('kpc_biz_name')||'KPC Plumbing';
@@ -4781,7 +4788,7 @@ async function exportPayrollPDF(){
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(...ac);
   doc.text(getBiz().upper,122,y+10);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(100,100,100);
-  doc.text(getBiz().sub,122,y+24);
+  drawBizSub(doc,122,y+24);
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...ac);
   doc.text('WEEKLY PAYROLL REPORT',r,y+14,{align:'right'});
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(80,80,80);
@@ -7341,7 +7348,7 @@ function generateCompletionReport(){
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(...ac);
   doc.text(getBiz().upper,122,y+10);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(100,100,100);
-  doc.text(getBiz().sub,122,y+24);
+  drawBizSub(doc,122,y+24);
   doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(...ac);
   doc.text('JOB COMPLETION REPORT',r,y+14,{align:'right'});
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(80,80,80);
