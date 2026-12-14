@@ -720,6 +720,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 
     <div class="card">
       <div class="card-title">Equipment / Asset Details</div>
+      <label style="display:block;text-align:center;padding:12px;margin-bottom:10px;border-radius:12px;background:linear-gradient(135deg,#1a5fa8,#2563eb);color:white;font-size:14px;font-weight:700;cursor:pointer">📷 Scan Data Plate<input type="file" accept="image/*" capture="environment" onchange="scanDataPlate(this)" style="display:none"></label>
       <div class="row">
         <div class="field"><label>Equipment Name</label><input type="text" id="wo-equip-name" placeholder="Name"></div>
         <div class="field"><label>Asset / Tag #</label><input type="text" id="wo-asset-tag" placeholder="Tag #"></div>
@@ -861,6 +862,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
       <button class="btn btn-email" onclick="emailWO()">✉ Email Work Order</button>
       <button class="btn btn-convert" onclick="convertWOtoInvoice()">🔄 Convert to Invoice</button>
     </div>
+    <button onclick="estimateFromWO()" style="width:100%;margin-bottom:8px;padding:13px;border:none;border-radius:12px;background:linear-gradient(135deg,#1a5fa8,#2563eb);color:white;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">📷 Estimate from this Work Order</button>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
       <button onclick="generateCompletionReport()" style="background:#0d9e6e;color:white;border:none;border-radius:10px;padding:11px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">📋 Completion Report</button>
       <button onclick="addWOToGoogleCal()" style="background:#4285F4;color:white;border:none;border-radius:10px;padding:11px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">📅 Add to Google Cal</button>
@@ -942,10 +944,32 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
   </div>
 
 <!-- Email modal -->
+<div class="modal-bg" id="plate-modal">
+  <div class="modal">
+    <h3>📷 Data Plate</h3>
+    <div class="modal-sub">Check what was read. Fix anything that's wrong, then fill in the work order.</div>
+    <img id="plate-img" style="width:100%;max-height:220px;object-fit:contain;border-radius:10px;background:#f1f5f9;margin-bottom:10px">
+    <div id="plate-status" style="font-size:13px;color:#64748b;text-align:center;margin-bottom:8px"></div>
+    <div id="plate-fields" style="display:none">
+      <div class="field"><label>Make</label><input type="text" id="pl-make"></div>
+      <div class="field"><label>Model</label><input type="text" id="pl-model" style="font-family:monospace"></div>
+      <div class="field"><label>Serial #</label><input type="text" id="pl-serial" style="font-family:monospace"></div>
+      <div class="field"><label>Equipment (goes in Equipment Name)</label><input type="text" id="pl-equip"></div>
+      <div id="plate-date-note" style="font-size:12px;color:#b45309;margin:-4px 0 8px"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:6px"><input type="checkbox" id="pl-attach" checked style="width:18px;height:18px"> Add this photo to the work order photos</label>
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-new" onclick="closePlate()">Cancel</button>
+      <button class="btn btn-save" id="plate-fill-btn" onclick="fillPlate()" disabled>✓ Fill Work Order</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-bg" id="photo-est-modal">
   <div class="modal">
     <h3>📷 Estimate from Photo</h3>
     <div class="modal-sub">Take photos of the job. The app suggests options using your price guide. You check everything before it goes on the estimate.</div>
+    <div id="pe-from-wo" style="display:none;background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:8px 10px;font-size:12px;color:#1e3a8a;margin-bottom:10px"></div>
     <div class="field"><label>Job type</label>
       <select id="pe-type">
         <option value="">Not sure, figure it out</option>
@@ -2219,9 +2243,11 @@ let peFiles=[];        // {file, url}
 let peResult=null;     // AI result
 let peOption=0;        // chosen option index
 let estPhotos=[];      // saved photo URLs for the open estimate
+let peSource=null;     // {wo:...} when started from a work order
 
 function openPhotoEst(){
-  peFiles=[];peResult=null;peOption=0;
+  peFiles=[];peResult=null;peOption=0;peSource=null;
+  {const h=document.getElementById('pe-from-wo');if(h)h.style.display='none';}
   document.getElementById('pe-notes').value='';
   document.getElementById('pe-results').innerHTML='';
   document.getElementById('pe-status').textContent='';
@@ -2263,7 +2289,7 @@ function peBlobToB64(blob){
 }
 
 async function runPhotoEst(){
-  if(!peFiles.length){toast('Add at least one photo');return;}
+  if(!peFiles.length&&!document.getElementById('pe-notes').value.trim()){toast('Add a photo or describe the job');return;}
   const btn=document.getElementById('pe-go');
   const status=document.getElementById('pe-status');
   btn.disabled=true;btn.textContent='Looking at photos...';
@@ -2353,7 +2379,8 @@ async function peAddToEstimate(){
   const otherNotes=document.getElementById('pe-other-notes')?.checked;
   const savePG=document.getElementById('pe-save-pg')?.checked;
 
-  if(docType!=='estimate')setDocType('estimate');
+  if(peSource&&peSource.wo)await pePrepEstimateFromWO(peSource.wo);
+  else if(docType!=='estimate')setDocType('estimate');
   // Drop the blank starter line
   items=items.filter(i=>(i.desc||'').trim()||(parseFloat(i.price)||0)>0);
   chosen.forEach(it=>{
@@ -2420,6 +2447,132 @@ function renderEstPhotos(){
   const card=document.getElementById('est-photos-card');if(!card)return;
   card.style.display=(docType==='estimate'&&estPhotos.length)?'block':'none';
   document.getElementById('est-photos').innerHTML=estPhotos.map(u=>`<a href="${u}" target="_blank"><img src="${u}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1"></a>`).join('');
+}
+
+// ---- Estimate from a Work Order ----
+function peGuessType(t){
+  t=(t||'').toLowerCase();
+  if(/tankless/.test(t))return 'Tankless water heater';
+  if(/water heater|w\/h|\bwh\b|hot water/.test(t))return 'Water heater (tank)';
+  if(/remodel/.test(t)&&/kitchen/.test(t))return 'Kitchen remodel';
+  if(/remodel/.test(t))return 'Bathroom remodel';
+  if(/shower|tub/.test(t))return 'Shower / tub';
+  if(/toilet|commode/.test(t))return 'Toilet';
+  if(/disposal|kitchen sink|kitchen faucet/.test(t))return 'Kitchen sink / faucet / disposal';
+  if(/vanity|lav|bathroom sink|bath faucet/.test(t))return 'Bathroom vanity / sink / faucet';
+  if(/drain|sewer|clog|stop(ped)? up|backing up/.test(t))return 'Drain / sewer';
+  if(/leak|repipe|slab/.test(t))return 'Leak / repipe';
+  return '';
+}
+async function estimateFromWO(){
+  const d=getWOForm();
+  const photos=(woPhotos||[]).filter(p=>!p.uploading&&(p.url||p.localSrc)).slice(0,6);
+  if(!photos.length&&!(d.problem_description||'').trim()&&!(d.work_description||'').trim()){
+    toast('Add a problem description or photos to the work order first');return;
+  }
+  openPhotoEst();
+  peSource={wo:d};
+  const h=document.getElementById('pe-from-wo');
+  if(h){h.style.display='block';h.textContent='From work order '+(d.wo_num||'')+(d.requested_by?' – '+d.requested_by:'')+'. A new estimate will be started for this customer.';}
+  const lines=[];
+  if(d.problem_description)lines.push('Problem: '+d.problem_description);
+  if(d.work_description)lines.push('Work notes: '+d.work_description);
+  const eq=[d.equipment_name,d.make,d.model,d.serial_num?('Serial '+d.serial_num):'',d.equipment_location].filter(Boolean).join(', ');
+  if(eq)lines.push('Equipment: '+eq);
+  const loc=[d.building,d.room,d.floor].filter(Boolean).join(', ');
+  if(loc)lines.push('Location: '+loc);
+  const parts=(d.parts||[]).filter(p=>p.desc).map(p=>(p.qty||1)+' x '+p.desc).join('; ');
+  if(parts)lines.push('Parts already listed: '+parts);
+  if(d.swo_num)lines.push('Home warranty job (SWO '+d.swo_num+').');
+  document.getElementById('pe-notes').value=lines.join('\n');
+  document.getElementById('pe-type').value=peGuessType(lines.join(' '));
+  if(photos.length){
+    const status=document.getElementById('pe-status');
+    status.textContent='Loading '+photos.length+' work order photo'+(photos.length>1?'s':'')+'...';
+    for(const p of photos){
+      try{
+        const res=await fetch(p.url||p.localSrc);
+        const blob=await res.blob();
+        peFiles.push({file:blob,url:URL.createObjectURL(blob)});
+        renderPEThumbs();
+      }catch(e){console.warn('Could not load WO photo',e);}
+    }
+    status.textContent=peFiles.length<photos.length?'Some photos could not be loaded. You can add them again.':'';
+  }
+}
+async function pePrepEstimateFromWO(d){
+  items=[];currentDocId=null;estPhotos=[];
+  ['job-num','due-date','po-num','client-name','client-email','client-phone','client-addr','notes','amount-paid','balance-due','check-num'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  payMethod='';if(typeof setPayStatus==='function')setPayStatus('unpaid');
+  document.querySelectorAll('.pay-method-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tax-rate').value=getDefaultTax();
+  if(typeof applyBizSettings==='function')applyBizSettings();
+  document.getElementById('inv-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('inv-num').value='';
+  setDocType('estimate');
+  document.getElementById('client-name').value=d.requested_by||'';
+  document.getElementById('client-addr').value=d.address||'';
+  document.getElementById('client-email').value=d.requester_email||'';
+  document.getElementById('client-phone').value=d.requester_phone||'';
+  if(typeof updatePhoneLink==='function')updatePhoneLink(d.requester_phone||'');
+  if(d.wo_num)document.getElementById('job-num').value=/^WO/i.test(d.wo_num)?d.wo_num:'WO-'+d.wo_num;
+  if(d.swo_num)document.getElementById('po-num').value='SWO-'+d.swo_num;
+  if(d.assigned_to)document.getElementById('tech-name').value=d.assigned_to;
+  document.getElementById('inv-num').value=await getNextNumber('estimate');
+  showTab('doc');
+}
+
+// ---- Scan a data plate into the work order ----
+let plateFile=null;
+function closePlate(){document.getElementById('plate-modal').classList.remove('open');}
+async function scanDataPlate(input){
+  const file=input.files&&input.files[0];input.value='';
+  if(!file)return;
+  plateFile=file;
+  document.getElementById('plate-img').src=URL.createObjectURL(file);
+  document.getElementById('plate-fields').style.display='none';
+  document.getElementById('plate-fill-btn').disabled=true;
+  const st=document.getElementById('plate-status');
+  st.textContent='Reading the data plate... (about 10–20 seconds)';
+  document.getElementById('plate-modal').classList.add('open');
+  try{
+    const blob=await peShrink(file,2000,0.9);
+    const {data,error}=await sb.functions.invoke('estimate-photo',{body:{mode:'plate',images:[{media_type:'image/jpeg',data:await peBlobToB64(blob)}]}});
+    if(error){let msg=error.message||'Request failed';try{const j=await error.context.json();if(j&&j.error)msg=j.error;}catch(e){}throw new Error(msg);}
+    if(!data||data.error)throw new Error((data&&data.error)||'No answer came back');
+    if(data.is_data_plate===false){
+      st.innerHTML='<span style="color:#dc2626;font-weight:600">Couldn\'t read a data plate.</span> '+esc(data.notes||'Try a closer, straight-on photo without glare.');
+      return;
+    }
+    const equip=[data.equipment_type,[data.capacity,data.fuel].filter(Boolean).join(' '),data.input_rating,data.electrical,
+      data.manufacture_date?('mfd '+data.manufacture_date+(data.age_years!=null?' (~'+data.age_years+' yrs)':'')):''].filter(x=>x&&String(x).trim()).join(', ');
+    document.getElementById('pl-make').value=data.brand||'';
+    document.getElementById('pl-model').value=data.model||'';
+    document.getElementById('pl-serial').value=data.serial||'';
+    document.getElementById('pl-equip').value=equip;
+    const dn=document.getElementById('plate-date-note');
+    dn.textContent=data.date_confidence==='decoded'?'Manufacture date was worked out from the serial number.':
+      data.date_confidence==='unsure'?'Manufacture date is a best guess from the serial number. Double-check it.':'';
+    const unclear=[data.model,data.serial].some(v=>(v||'').includes('?'));
+    st.innerHTML=unclear?'<span style="color:#b45309;font-weight:600">Some characters were hard to read (shown as ?). Check them against the sticker.</span>':(data.notes?esc(data.notes):'');
+    document.getElementById('plate-fields').style.display='block';
+    document.getElementById('plate-fill-btn').disabled=false;
+  }catch(e){
+    console.error('Data plate error',e);
+    st.innerHTML='<span style="color:#dc2626;font-weight:600">Could not read the plate: '+esc(e.message)+'</span>';
+  }
+}
+function fillPlate(){
+  const map=[['wo-make','pl-make','Make'],['wo-model','pl-model','Model'],['wo-serial','pl-serial','Serial #'],['wo-equip-name','pl-equip','Equipment Name']];
+  const changes=map.filter(([w,p])=>{const a=document.getElementById(w).value.trim(),b=document.getElementById(p).value.trim();return a&&b&&a!==b;});
+  if(changes.length&&!confirm('Replace what is already on the work order?\n\n'+changes.map(([w,p,l])=>l+': '+document.getElementById(w).value+'  →  '+document.getElementById(p).value).join('\n')))return;
+  map.forEach(([w,p])=>{const v=document.getElementById(p).value.trim();if(v)document.getElementById(w).value=v;});
+  if(document.getElementById('pl-attach').checked&&plateFile){
+    if(currentWOId)handleWOPhotos({files:[plateFile],value:''});
+    else toast('Save the work order, then add the plate photo in Photos');
+  }
+  closePlate();
+  toast('Equipment info filled in. Tap Save & Sync.');
 }
 
 // Init
