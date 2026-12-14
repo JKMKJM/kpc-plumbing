@@ -1608,11 +1608,19 @@ async function saveDoc(){
         currentDocId=null;
       }
     }
-    if(currentDocId){
-      result=await sb.from('docs').update(data).eq('id',currentDocId).select();
-    } else {
-      result=await sb.from('docs').insert(data).select();
+    // If the database is missing a column, drop that field and retry so the invoice still saves
+    const missingCols=[];
+    for(let attempt=0;attempt<8;attempt++){
+      if(currentDocId){
+        result=await sb.from('docs').update(data).eq('id',currentDocId).select();
+      } else {
+        result=await sb.from('docs').insert(data).select();
+      }
+      const m=result.error&&(result.error.message||'').match(/Could not find the '([^']+)' column/);
+      if(m&&(m[1] in data)){missingCols.push(m[1]);delete data[m[1]];continue;}
+      break;
     }
+    if(missingCols.length)console.warn('Saved without missing columns:',missingCols);
     if(result.error){
       console.error('Save error details:',result.error);
       throw new Error(result.error.message||'Unknown error');
@@ -1620,7 +1628,7 @@ async function saveDoc(){
     if(result.data&&result.data[0])currentDocId=result.data[0].id;
     setSyncStatus('ok');
     // Show success banner
-    showSaveBanner(true,(docType==='estimate'?'Estimate':'Invoice')+' saved & synced! ☁');
+    showSaveBanner(true,(docType==='estimate'?'Estimate':'Invoice')+' saved & synced! ☁'+(missingCols.length?' (not stored: '+missingCols.join(', ')+')':''));
   } catch(e){
     setSyncStatus('error');
     showSaveBanner(false,'Save failed: '+e.message);
@@ -2520,6 +2528,13 @@ function convertWOtoInvoice(){
   // Switch to invoice tab and populate
   showTab('doc');
   setDocType('invoice');
+  currentDocId=null;
+  ['job-num','due-date','po-num','client-email','client-phone'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  if(typeof setPayStatus==='function'){payMethod='';setPayStatus('unpaid');}
+  document.querySelectorAll('.pay-method-btn').forEach(b=>b.classList.remove('active'));
+  ['amount-paid','balance-due','check-num'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('tax-rate').value=getDefaultTax();
+  if(typeof applyBizSettings==='function')applyBizSettings();
   document.getElementById('client-name').value=d.requested_by||'';
   document.getElementById('client-addr').value=d.address||'';
   document.getElementById('notes').value='';
@@ -2534,11 +2549,11 @@ function convertWOtoInvoice(){
     if(d.service_fee&&d.service_fee>0)addItem('Service Call Fee',1,d.service_fee);
   } else if(isWarranty&&hasParts){
     // Warranty job with parts — bill CHW (no service fee line item, deduction applied automatically)
-    d.parts.forEach(p=>{if(p.desc)addItem(p.desc,p.qty||1,p.unitCost||0);});
+    d.parts.forEach(p=>{if(p.desc)addItem(p.desc,parseFloat(p.qty)||1,parseFloat(p.unitCost)||0);});
   } else {
     // Regular job — add service call fee + parts
     if(d.service_fee&&d.service_fee>0)addItem('Service Call Fee',1,d.service_fee);
-    d.parts.forEach(p=>{if(p.desc)addItem(p.desc,p.qty||1,p.unitCost||0);});
+    d.parts.forEach(p=>{if(p.desc)addItem(p.desc,parseFloat(p.qty)||1,parseFloat(p.unitCost)||0);});
   }
   // Copy appointment date as invoice date if set
   if(d.appt_date)document.getElementById('inv-date').value=d.appt_date;
