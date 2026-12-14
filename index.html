@@ -1544,9 +1544,6 @@ function getServiceFeeFromPO(){
   // 3. Look for service call fee item in invoice items
   const svcItem=items.find(i=>(i.desc||'').toLowerCase().includes('service call fee')||(i.desc||'').toLowerCase().includes('service fee'));
   if(svcItem&&svcItem.price>0){console.log('Found in items:',svcItem.price);return svcItem.price;}
-  // 4. Check getForm data for stored value
-  const d=getForm();
-  if(d.inv_svc_fee>0){console.log('From getForm:',d.inv_svc_fee);return d.inv_svc_fee;}
   console.log('No service fee found - returning 0');
   return 0;
 }
@@ -1592,7 +1589,8 @@ function getForm(){
 
 async function saveDoc(){
   setSyncStatus('syncing');
-  const data=getForm();
+  let data;
+  try{data=getForm();}catch(e){setSyncStatus('error');showSaveBanner(false,'Save failed: '+e.message);console.error(e);return;}
   try{
     let result;
     if(currentDocId){
