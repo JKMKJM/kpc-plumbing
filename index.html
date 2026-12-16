@@ -652,6 +652,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
     <!-- Upcoming events -->
     <div class="card">
       <div class="card-title">Upcoming Jobs</div>
+      <button onclick="removeCalDuplicates()" style="width:100%;margin-bottom:10px;background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;border-radius:10px;padding:10px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">🧹 Remove duplicate jobs</button>
       <div id="cal-upcoming-list"><div class="loading">Loading...</div></div>
     </div>
   </div>
@@ -2814,7 +2815,8 @@ function getWOForm(){
 }
 
 // ---- Save WO ----
-async function saveWO(){
+function saveWO(){return oneAtATime('saveWO',saveWONow);}
+async function saveWONow(){
   setSyncStatus('syncing');
   const data=getWOForm();
 
@@ -2831,8 +2833,10 @@ async function saveWO(){
   if(saveData.supervisor_signature&&saveData.supervisor_signature.length>50000)saveData.supervisor_signature='';
 
   try{
-    let result;
+    let result,prevWO=null;
     if(currentWOId){
+      const{data:before}=await sb.from('work_orders').select('*').eq('id',currentWOId).limit(1);
+      prevWO=before&&before[0]||null;
       result=await sb.from('work_orders').update(saveData).eq('id',currentWOId).select();
     } else {
       result=await sb.from('work_orders').insert(saveData).select();
@@ -2845,14 +2849,14 @@ async function saveWO(){
     setSyncStatus('ok');
 
     // Auto-add to calendar if appointment date set
-    if(data.appt_date)addWOToCalendar(data);
+    if(data.appt_date)await addWOToCalendar(data,prevWO);
 
     // Auto-add to schedule using appt_date (when job is scheduled)
     if(data.appt_date){
-      await addWOToSchedule(data);
+      await addWOToSchedule(data,prevWO);
     } else if(data.wo_date){
       // Fall back to WO date if no appointment date
-      await addWOToSchedule({...data, appt_date:data.wo_date});
+      await addWOToSchedule({...data, appt_date:data.wo_date},prevWO);
     }
 
     const errB=document.getElementById('wo-error-banner');
@@ -2867,21 +2871,27 @@ async function saveWO(){
   }
 }
 
-async function addWOToSchedule(data){
+async function addWOToSchedule(data,prevWO){
   try{
     const schedDate=data.appt_date||data.wo_date;
     if(!schedDate)return;
     const title=(data.requested_by||'Job')+(data.swo_num?' - SWO '+data.swo_num:'');
     // Check if already on schedule for this date/wo
-    const{data:existing}=await sb.from('schedules')
+    let{data:existing}=await sb.from('schedules')
       .select('id')
       .eq('schedule_date',schedDate)
       .eq('wo_num',data.wo_num);
+    // Date changed? Move the old entry instead of adding a second one
+    const oldDate=prevWO&&(prevWO.appt_date||prevWO.wo_date);
+    if(!(existing&&existing.length)&&data.wo_num&&prevWO&&prevWO.wo_num===data.wo_num&&oldDate&&oldDate!==schedDate){
+      ({data:existing}=await sb.from('schedules').select('id').eq('schedule_date',oldDate).eq('wo_num',data.wo_num));
+    }
 
     if(existing&&existing.length>0){
       // Update existing schedule entry
       await sb.from('schedules').update({
         job_title:title,
+        schedule_date:schedDate,
         technician:data.assigned_to||'',
         customer_name:data.requested_by||'',
         address:data.address||'',
@@ -3940,7 +3950,8 @@ function editEvent(id){
 
 function closeEventModal(){document.getElementById('event-modal').classList.remove('open');}
 
-async function saveEvent(){
+function saveEvent(){return oneAtATime('saveEvent',saveEventNow);}
+async function saveEventNow(){
   const title=document.getElementById('ev-title').value.trim();
   const date=document.getElementById('ev-date').value;
   if(!title){toast('Enter a job title');return;}
@@ -3995,7 +4006,51 @@ async function deleteEvent(){
 }
 
 // Auto-add to calendar when WO is saved with appointment date
-async function addWOToCalendar(woData){
+function oneAtATime(name,fn){
+  const busy=oneAtATime.busy||(oneAtATime.busy={});
+  if(!busy[name])busy[name]=fn().finally(()=>{delete busy[name];});
+  return busy[name];
+}
+const calNorm=v=>String(v||'').trim().toLowerCase();
+const calTitleKey=t=>calNorm(String(t||'').replace(/^🔧\s*/u,'').split(' — ')[0]);
+function calNewestFirst(a,b){
+  if(a.created_at&&b.created_at)return a.created_at<b.created_at?1:-1;
+  return typeof a.id==='number'&&typeof b.id==='number'?b.id-a.id:0;
+}
+// Is this calendar row the entry for this version of the work order?
+function calIsWO(ev,wo){
+  if(!wo||!wo.appt_date||String(ev.event_date).slice(0,10)!==wo.appt_date)return false;
+  if(calTitleKey(ev.title)!==calNorm((wo.requested_by||'Job')+(wo.swo_num?' - SWO '+wo.swo_num:'')))return false;
+  if(calNorm(ev.customer_name)!==calNorm(wo.requested_by))return false;
+  // No SWO number: the same customer could have two jobs that day, so check more
+  return !!wo.swo_num||(calNorm(ev.address)===calNorm(wo.address)&&calNorm(ev.notes)===calNorm(wo.problem_description));
+}
+// Extra copies of a job already on the calendar (keeps the newest)
+function findCalDuplicates(rows){
+  const seen=new Set(),extra=[];
+  [...rows].sort(calNewestFirst).forEach(ev=>{
+    const fromWO=/^🔧/u.test(ev.title||'')&&/ - SWO \S/.test(ev.title);
+    const base=[String(ev.event_date).slice(0,10),calTitleKey(ev.title),calNorm(ev.customer_name)];
+    const key=JSON.stringify(fromWO?[...base,'wo']:[...base,String(ev.start_time||'').slice(0,5),calNorm(ev.address),calNorm(ev.notes)]);
+    if(seen.has(key))extra.push(ev);else seen.add(key);
+  });
+  return extra;
+}
+async function removeCalDuplicates(){
+  const{data,error}=await sb.from('calendar_events').select('*');
+  if(error){toast('Could not load calendar');return;}
+  const extra=findCalDuplicates(data||[]);
+  if(!extra.length){toast('No duplicates found ✅');return;}
+  const list=extra.slice(0,12).map(e=>'• '+String(e.event_date).slice(0,10)+'  '+e.title).join('\n');
+  if(!confirm('Delete '+extra.length+' extra cop'+(extra.length===1?'y':'ies')+'? One of each job stays. This cannot be undone.\n\n'+list+(extra.length>12?'\n…and '+(extra.length-12)+' more':'')))return;
+  const{error:delErr}=await sb.from('calendar_events').delete().in('id',extra.map(e=>e.id));
+  if(delErr){toast('Delete failed: '+delErr.message);return;}
+  await loadCalendar();
+  if(calSelectedDate)showDayEvents(calSelectedDate);
+  toast('Removed '+extra.length+' duplicate'+(extra.length===1?'':'s')+' ✅');
+}
+
+async function addWOToCalendar(woData,prevWO){
   // Only add appointment date to calendar (received date stays on WO form only)
   if(!woData.appt_date)return;
   try{
@@ -4013,7 +4068,18 @@ async function addWOToCalendar(woData){
       notes:woData.problem_description||'',
       color:'#7c3aed'
     };
-    await sb.from('calendar_events').insert(evData);
+    // Update the entry already there instead of adding another one
+    const dates=[woData.appt_date];
+    if(prevWO&&prevWO.appt_date&&prevWO.appt_date!==woData.appt_date)dates.push(prevWO.appt_date);
+    const{data:rows,error}=await sb.from('calendar_events').select('*').in('event_date',dates);
+    if(error)throw error;
+    const mine=(rows||[]).filter(ev=>calIsWO(ev,woData)||calIsWO(ev,prevWO)).sort(calNewestFirst);
+    const isAuto=ev=>/^🔧/u.test(ev.title||'');
+    const keep=mine.find(isAuto)||mine[0];
+    if(!keep){await sb.from('calendar_events').insert(evData);return;}
+    await sb.from('calendar_events').update(evData).eq('id',keep.id);
+    const extra=mine.filter(ev=>ev!==keep&&isAuto(ev)).map(ev=>ev.id);
+    if(extra.length)await sb.from('calendar_events').delete().in('id',extra);
   }catch(e){console.error('Calendar add failed',e);}
 }
 
@@ -4773,7 +4839,8 @@ function editScheduleEntry(id){
 
 function closeSchedModal(){document.getElementById('sched-modal').classList.remove('open');}
 
-async function saveScheduleEntry(){
+function saveScheduleEntry(){return oneAtATime('saveScheduleEntry',saveScheduleEntryNow);}
+async function saveScheduleEntryNow(){
   const title=document.getElementById('sched-title').value.trim();
   const date=document.getElementById('sched-entry-date').value;
   if(!title){toast('Enter a job title');return;}
@@ -4800,7 +4867,10 @@ async function saveScheduleEntry(){
 
   setSyncStatus('syncing');
   try{
+    let prevSched=null;
     if(editingScheduleId){
+      const{data:before}=await sb.from('schedules').select('*').eq('id',editingScheduleId).limit(1);
+      prevSched=before&&before[0]||null;
       await sb.from('schedules').update(data).eq('id',editingScheduleId);
     } else {
       await sb.from('schedules').insert(data);
@@ -4825,8 +4895,12 @@ async function saveScheduleEntry(){
       // Check if already on calendar for this schedule entry
       if(editingScheduleId){
         // Try to update existing calendar event
-        const{data:existing}=await sb.from('calendar_events')
-          .select('id').eq('event_date',date).eq('title',calData.title).limit(1);
+        const was=prevSched||data;
+        const{data:sameDay}=await sb.from('calendar_events').select('*').eq('event_date',was.schedule_date);
+        const matches=(sameDay||[]).filter(ev=>calTitleKey(ev.title)===calTitleKey(was.job_title)&&calNorm(ev.customer_name)===calNorm(was.customer_name)).sort(calNewestFirst);
+        const t5=v=>String(v||'').slice(0,5);
+        const hit=matches.find(ev=>t5(ev.start_time)===t5(was.start_time))||matches[0];
+        const existing=hit?[hit]:[];
         if(existing&&existing.length>0){
           await sb.from('calendar_events').update(calData).eq('id',existing[0].id);
         } else {
@@ -7929,7 +8003,7 @@ function formatGCalDate(dateStr, timeStr){
   if(!dateStr)return '';
   const d=dateStr.replace(/-/g,'');
   if(!timeStr)return d;
-  const t=timeStr.replace(/:/g,'').substring(0,4)+'00';
+  const t=timeStr.replace(/:/g,'').substring(0,4).padEnd(4,'0');
   return d+'T'+t+'00';
 }
 
