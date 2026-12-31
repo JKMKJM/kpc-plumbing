@@ -96,6 +96,26 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .empty-state .icon{font-size:40px;margin-bottom:10px}
 .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:white;padding:10px 20px;border-radius:999px;font-size:13px;font-weight:500;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;white-space:nowrap}
 .toast.show{opacity:1}
+#jobs-views{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:#e2e8f0;border-radius:10px;padding:4px;margin-bottom:10px}
+.jobs-view{border:none;background:none;border-radius:8px;padding:9px 4px;font-size:12px;font-weight:700;color:#475569;font-family:inherit;cursor:pointer}
+.jobs-view.on{background:white;color:#1a5fa8;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.jobs-hint{font-size:12px;color:#64748b;margin:2px 0 10px}
+.jobs-also{width:100%;border:1px solid #bfdbfe;background:#e8f4fd;color:#1a5fa8;border-radius:10px;padding:10px;font-size:13px;font-weight:600;margin-bottom:8px;font-family:inherit;cursor:pointer}
+.job-card{background:white;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.job-meta{font-size:12px;color:#64748b;margin-top:3px;overflow-wrap:anywhere}
+.job-prob{font-size:12px;color:#334155;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.job-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}.job-pills .badge{margin-left:0}
+.job-btns{display:flex;gap:8px;margin-top:10px}
+.job-btn{flex:1;border:none;border-radius:8px;padding:9px 11px;font-size:12px;font-weight:700;background:#e8f4fd;color:#1a5fa8;cursor:pointer;font-family:inherit;white-space:nowrap}
+.job-btn.green{background:#0d7a56;color:white}.job-btn.red{background:#fee2e2;color:#b91c1c}.job-btn.big{padding:13px 8px;font-size:13px}
+.job-back{border:none;background:none;color:#1a5fa8;font-size:14px;font-weight:700;padding:6px 0 12px;cursor:pointer;font-family:inherit}
+.job-link{display:block;font-size:14px;color:#1a5fa8;text-decoration:none;font-weight:600;margin-top:8px}
+.job-line{padding:8px 0;border-top:1px solid #f1f5f9;font-size:14px}.job-line>span{font-size:11px;font-weight:700;color:#64748b;display:block;margin-bottom:2px}.job-line>div{white-space:pre-line;overflow-wrap:anywhere}
+.job-doc{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #f1f5f9}
+.job-x{border:none;background:none;color:#94a3b8;font-size:15px;padding:8px 4px;cursor:pointer}
+.job-due{background:#fee2e2;color:#991b1b;border-radius:8px;padding:9px 11px;font-size:14px;font-weight:700;margin-bottom:4px}
+.job-maybe{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px;font-size:12px;color:#78350f;margin-top:8px}.job-maybe .job-btn{flex:0 0 auto}
+.draft-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fffbeb;border-bottom:1px solid #fcd34d;color:#78350f;padding:9px 12px;font-size:12px}.draft-row .job-btn{flex:0 0 auto}
 .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:flex-end;justify-content:center}
 .modal-bg.open{display:flex}
 .modal{background:white;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto}
@@ -247,6 +267,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 <input type="file" id="wo-gallery-file" accept="image/*" multiple style="display:none" onchange="handleWOPhotos(this)">
 
   <div class="tabs">
+    <div class="tab" onclick="showTab('jobs')">📂 Jobs</div>
     <div class="tab active" onclick="showTab('doc')">📄 Invoice</div>
     <div class="tab" onclick="showTab('priceguide')">📋 Prices</div>
     <div class="tab" onclick="showTab('saved')">🗂 Saved (<span id="saved-count">0</span>)</div>
@@ -259,8 +280,23 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
     <div class="tab" onclick="showTab('diagnostic')">🔍 Diagnose</div>
   </div>
 
+  <div id="draft-banner"></div>
+
+  <!-- JOBS TAB -->
+  <div id="tab-jobs" class="content" style="display:none">
+    <div id="jobs-list-view">
+      <button class="pg-main-btn" style="background:#1a5fa8" onclick="showTab('workorder');newWO()">＋ New Work Order</button>
+      <div class="search-box"><input type="text" id="jobs-search" placeholder="Name, address, phone, WO or SWO #" oninput="renderJobs()"></div>
+      <div id="jobs-views"></div>
+      <div class="filters" id="jobs-status"></div>
+      <div id="jobs-list"><div class="loading">Loading...</div></div>
+    </div>
+    <div id="job-page" style="display:none"></div>
+  </div>
+
   <!-- CREATE TAB -->
   <div id="tab-doc" class="content">
+    <div id="doc-strip"></div>
     <div class="doc-type-bar">
       <button class="doc-type-btn active-inv" id="btn-inv-type" onclick="setDocType('invoice')">📄 Invoice</button>
       <button class="doc-type-btn" id="btn-est-type" onclick="setDocType('estimate')">📋 Estimate</button>
@@ -659,6 +695,8 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 
   <!-- WORK ORDER TAB -->
   <div id="tab-workorder" class="content" style="display:none">
+    <button class="job-back" onclick="showTab('jobs')">← All Jobs</button>
+    <div id="wo-strip"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
       <button class="pg-main-btn" style="background:#1a5fa8" onclick="newWO()">＋ New Work Order</button>
       <button class="pg-main-btn" style="background:#7c3aed" onclick="openImportWO()">📋 Import from Warranty Co.</button>
@@ -682,8 +720,8 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
           <option value="waiting_parts">🟠 Waiting on Parts</option>
           <option value="waiting_approval">⏳ Waiting on Approval</option>
           <option value="scheduled">📅 Scheduled</option>
-          <option value="completed">✅ Completed</option>
-          <option value="closed">🔒 Closed</option>
+          <option value="completed">✅ Work Done</option>
+          <option value="closed">📁 Finished</option>
           <option value="cancelled">❌ Cancelled</option>
         </select>
       </div>
@@ -874,22 +912,8 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
     </div>
     <p class="bottom-note">© <span class="yr-span"></span> KPC Plumbing. All rights reserved.</p>
 
-    <div class="card" style="margin-top:14px">
-      <div class="card-title">Saved Work Orders</div>
-      <div class="filters" id="wo-status-filters" style="margin-bottom:10px">
-        <span class="flt on" onclick="filterWOByStatus('all')">All</span>
-        <span class="flt" onclick="filterWOByStatus('open')">🟡 Open</span>
-        <span class="flt" onclick="filterWOByStatus('in_progress')">🔵 In Progress</span>
-        <span class="flt" onclick="filterWOByStatus('waiting_parts')">🟠 Waiting Parts</span>
-        <span class="flt" onclick="filterWOByStatus('scheduled')">📅 Scheduled</span>
-        <span class="flt" onclick="filterWOByStatus('completed')">✅ Completed</span>
-      </div>
-      <div id="wo-saved-list"><div class="loading">Tap to load...</div></div>
-    </div>
+    <button class="pg-main-btn" style="padding:14px;font-size:14px" onclick="currentWOId?finishJob(currentWOId):toast('Save the work order first')">✅ Finish Job</button>
   </div>
-
-
-
 
   <!-- DIAGNOSTIC TAB -->
   <div id="tab-diagnostic" class="content" style="display:none">
@@ -926,6 +950,12 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
       <div class="field"><label>Email</label><input type="email" id="setting-biz-email" placeholder="your@email.com" style="width:100%;padding:9px 11px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;background:#fafafa;font-family:inherit"></div>
       <div class="field"><label>Address</label><textarea id="setting-biz-addr" placeholder="Address, City, State, Zip" style="width:100%;padding:9px 11px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;background:#fafafa;font-family:inherit;resize:vertical;min-height:60px"></textarea></div>
       <button class="pg-main-btn" onclick="saveBizSettings()">💾 Save Business Info</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Backup</div>
+      <p style="font-size:13px;color:#64748b;margin-bottom:12px">Saves a copy of every job, invoice, estimate and customer to this phone or computer. It has customer info in it, so keep it somewhere private. Photos are not inside it, only their links.</p>
+      <button class="pg-main-btn" onclick="downloadBackup()">⬇ Download Backup</button>
+      <p id="backup-status" style="font-size:12px;color:#334155"></p>
     </div>
     <div class="card">
       <div class="card-title">App Security</div>
@@ -1128,6 +1158,16 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
   </div>
 </div>
 
+
+<!-- Attach paperwork to a job -->
+<div class="modal-bg" id="attach-modal">
+  <div class="modal">
+    <h3>📎 Attach to this job</h3>
+    <div class="search-box" style="margin-top:10px"><input type="text" id="attach-search" placeholder="Client or invoice #" oninput="renderAttach()"></div>
+    <div id="attach-list" style="max-height:380px;overflow-y:auto"></div>
+    <button class="btn-cancel" style="width:100%;margin-top:10px" onclick="closeAttach()">Close</button>
+  </div>
+</div>
 
 <!-- Quick Status Modal -->
 <div class="modal-bg" id="quick-status-modal">
@@ -1340,7 +1380,7 @@ function closeImgModal(){document.getElementById('img-modal').classList.remove('
 // DOC TYPE
 function setDocType(type){
   // If switching type on a blank form, treat as new doc
-  if(type!==docType&&!document.getElementById('client-name').value&&!document.getElementById('inv-num').value){
+  if(!docLoading&&type!==docType&&!document.getElementById('client-name').value&&!document.getElementById('inv-num').value){
     currentDocId=null;
   }
   docType=type;
@@ -1357,47 +1397,58 @@ function setDocType(type){
   {const pb=document.getElementById('photo-est-btn');if(pb)pb.style.display=isEst?'block':'none';}
   if(typeof renderEstPhotos==='function')renderEstPhotos();
   if(!document.getElementById('inv-num').value)
-    getNextNumber(type).then(n=>document.getElementById('inv-num').value=n);
+    getNextNumber(type).then(n=>{if(!document.getElementById('inv-num').value)document.getElementById('inv-num').value=n;});
 }
 
-function convertToInvoice(){
+async function convertToInvoice(){
   if(!confirm('Convert this estimate to an invoice?'))return;
-  const num=document.getElementById('inv-num').value;
-  document.getElementById('inv-num').value=num.replace(/^EST/i,'INV');
-  currentDocId=null;setDocType('invoice');
-  toast('Converted! Tap Save & Sync.');
+  await flushDoc();
+  let num=document.getElementById('inv-num').value.replace(/^EST/i,'INV');
+  // Never reuse a number another invoice already has
+  try{const used=await must(sb.from('docs').select('id').eq('inv_num',num).limit(1));if(used.length)num=await getNextNumber('invoice');}catch(e){}
+  startDocSession(null,docJobId);
+  document.getElementById('inv-num').value=num;
+  setDocType('invoice');
+  toast('Converted! It saves by itself.');
 }
 
 async function getNextNumber(type){
   try{
     const prefix=type==='estimate'?'EST':'INV';
-    const {data}=await sb.from('docs').select('inv_num').eq('doc_type',type).order('created_at',{ascending:false});
+    const {data,error}=await sb.from('docs').select('inv_num').eq('doc_type',type).order('created_at',{ascending:false});
+    if(error)return '';
     if(!data||!data.length)return prefix+'-001';
     let max=0;
     data.forEach(d=>{const m=(d.inv_num||'').match(/(\d+)$/);if(m){const n=parseInt(m[1]);if(n>max)max=n;}});
     return prefix+'-'+String(max+1).padStart(3,'0');
-  }catch(e){return type==='estimate'?'EST-001':'INV-001';}
+  }catch(e){return '';}
 }
 
 async function newDoc(){
-  if(!confirm('Start a new document? Unsaved changes will be lost.'))return;
-  items=[];currentDocId=null;payStatus='unpaid';payMethod='';estPhotos=[];
-  ['job-num','due-date','po-num','client-name','client-email','client-phone','client-addr','notes'].forEach(id=>document.getElementById(id).value='');
+  if(!confirm('Start a new document?'))return;
+  if(!(await flushDoc())&&docHasWork(docSnap()))toast('Your last one is kept on this phone');
+  startDocSession(null);{const fe=document.getElementById('inv-svc-fee');fe.value=0;delete fe.dataset.locked;}
+  document.getElementById('inv-num').value='';
+  items=[];payStatus='unpaid';payMethod='';estPhotos=[];
+  ['job-num','due-date','po-num','client-name','client-email','client-phone','client-addr','notes','amount-paid','balance-due','check-num'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('tax-rate').value=getDefaultTax();
   applyBizSettings();
   document.getElementById('inv-date').value=new Date().toISOString().split('T')[0];
   setDocType('invoice');setPayStatus('unpaid');
   document.querySelectorAll('.pay-method-btn').forEach(b=>b.classList.remove('active'));
-  renderItems();renderPhotos();
+  renderItems();renderEstPhotos();
   const n=await getNextNumber('invoice');
-  document.getElementById('inv-num').value=n;
+  if(!document.getElementById('inv-num').value)document.getElementById('inv-num').value=n;
   toast('Ready — '+n);
 }
 
-function showTab(t){
-  ['doc','priceguide','saved','customers','workorder','calendar','timesheet','schedule','settings','diagnostic'].forEach(id=>document.getElementById('tab-'+id).style.display=id===t?'block':'none');
-  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['doc','priceguide','saved','customers','workorder','calendar','timesheet','schedule','settings','diagnostic'][i]===t));
+function showTab(t,keepJob){
+  if(t!=='doc'&&document.getElementById('tab-doc').style.display!=='none'&&!docLoading)flushDoc().then(renderStrips);
+  if(t!=='workorder'&&document.getElementById('tab-workorder').style.display!=='none'&&!woLoading)flushWO().then(renderStrips);
+  ['jobs','doc','priceguide','saved','customers','workorder','calendar','timesheet','schedule','settings','diagnostic'].forEach(id=>document.getElementById('tab-'+id).style.display=id===t?'block':'none');
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['jobs','doc','priceguide','saved','customers','workorder','calendar','timesheet','schedule','settings','diagnostic'][i]===t));
   if(t==='saved')loadAndRenderSaved();
+  if(t==='jobs'&&!keepJob){showJobsList();refreshJobs().then(ok=>{if(ok&&allWOs.some(w=>w.wo_status==='waiting_parts'))playPartsAlert();});}
   if(t==='priceguide')loadCustomPG();
   if(t==='customers')loadAndRenderCustomers();
   if(t==='calendar'){loadCalendar();}
@@ -1405,7 +1456,7 @@ function showTab(t){
   if(t==='schedule'){loadSchedule();loadTodayReminders();}
   if(t==='settings'){loadSettings();}
   if(t==='diagnostic'){showDiagHome();}
-  if(t==='workorder'){loadAndRenderWOs();if(!document.getElementById('wo-num').value){getNextWONumber().then(n=>document.getElementById('wo-num').value=n);}document.getElementById('wo-date').value=document.getElementById('wo-date').value||new Date().toISOString().split('T')[0];}
+  if(t==='workorder'){if(!document.getElementById('wo-num').value){getNextWONumber().then(n=>{if(!document.getElementById('wo-num').value)document.getElementById('wo-num').value=n;});}document.getElementById('wo-date').value=document.getElementById('wo-date').value||new Date().toISOString().split('T')[0];}
 }
 
 function setF(f){
@@ -1603,12 +1654,11 @@ function getServiceFeeFromPO(){
   // 1. Check hidden invoice service fee field (set when converting from WO)
   const invFeeEl=document.getElementById('inv-svc-fee');
   const invFeeVal=invFeeEl?parseFloat(invFeeEl.value)||0:0;
-  console.log('inv-svc-fee value:',invFeeVal);
+  if(invFeeEl&&invFeeEl.dataset.locked==='1')return invFeeVal;
   if(invFeeVal>0)return invFeeVal;
   // 2. Check WO service fee field (if still on WO tab)
   const woFeeEl=document.getElementById('wo-service-fee');
   const woFeeVal=woFeeEl?parseFloat(woFeeEl.value)||0:0;
-  console.log('wo-service-fee value:',woFeeVal);
   if(woFeeVal>0)return woFeeVal;
   // 3. Look for service call fee item in invoice items
   const svcItem=items.find(i=>(i.desc||'').toLowerCase().includes('service call fee')||(i.desc||'').toLowerCase().includes('service fee'));
@@ -1656,52 +1706,6 @@ function getForm(){
   };
 }
 
-async function saveDoc(){
-  setSyncStatus('syncing');
-  let data;
-  try{data=getForm();}catch(e){setSyncStatus('error');showSaveBanner(false,'Save failed: '+e.message);console.error(e);return;}
-  try{
-    let result;
-    if(currentDocId){
-      // Verify this currentDocId still matches what we're editing
-      // If inv_num changed, it's a new document
-      try{
-        const{data:existing}=await sb.from('docs').select('inv_num').eq('id',currentDocId).single();
-        if(existing&&existing.inv_num!==data.inv_num){
-          currentDocId=null;
-        }
-      }catch(e){
-        // Record not found — treat as new
-        currentDocId=null;
-      }
-    }
-    // If the database is missing a column, drop that field and retry so the invoice still saves
-    const missingCols=[];
-    for(let attempt=0;attempt<8;attempt++){
-      if(currentDocId){
-        result=await sb.from('docs').update(data).eq('id',currentDocId).select();
-      } else {
-        result=await sb.from('docs').insert(data).select();
-      }
-      const m=result.error&&(result.error.message||'').match(/Could not find the '([^']+)' column/);
-      if(m&&(m[1] in data)){missingCols.push(m[1]);delete data[m[1]];continue;}
-      break;
-    }
-    if(missingCols.length)console.warn('Saved without missing columns:',missingCols);
-    if(result.error){
-      console.error('Save error details:',result.error);
-      throw new Error(result.error.message||'Unknown error');
-    }
-    if(result.data&&result.data[0])currentDocId=result.data[0].id;
-    setSyncStatus('ok');
-    // Show success banner
-    showSaveBanner(true,(docType==='estimate'?'Estimate':'Invoice')+' saved & synced! ☁'+(missingCols.length?' (not stored: '+missingCols.join(', ')+')':''));
-  } catch(e){
-    setSyncStatus('error');
-    showSaveBanner(false,'Save failed: '+e.message);
-    console.error('saveDoc error:',e);
-  }
-}
 
 function showSaveBanner(success, msg){
   // Remove existing banner
@@ -1831,7 +1835,9 @@ async function togglePaid(id,currentPaid){
   try{
     const newPaid=!currentPaid;
     const newStatus=newPaid?'paid':'unpaid';
-    await sb.from('docs').update({paid:newPaid,payment_status:newStatus}).eq('id',id);
+    if(currentDocId===id)await flushDoc();
+    await must(sb.from('docs').update({paid:newPaid,payment_status:newStatus}).eq('id',id));
+    if(currentDocId===id){setPayStatus(newStatus);docRebase();}
     const doc=allDocs.find(d=>d.id===id);
     if(doc){doc.paid=newPaid;doc.payment_status=newStatus;}
     setSyncStatus('ok');
@@ -1844,54 +1850,15 @@ async function deleteDoc(id){
   if(!confirm('Delete this document? This cannot be undone.'))return;
   setSyncStatus('syncing');
   try{
-    await sb.from('docs').delete().eq('id',id);
+    await must(sb.from('docs').delete().eq('id',id));
+    if(currentDocId===id){startDocSession(null);['client-name','client-addr','client-phone','client-email','inv-num'].forEach(x=>document.getElementById(x).value='');items=[];renderItems();}
+    putDraft('doc:'+id,null);
     allDocs=allDocs.filter(d=>d.id!==id);
     document.getElementById('saved-count').textContent=allDocs.length;
     setSyncStatus('ok');filterSaved();toast('Deleted');
   }catch(e){setSyncStatus('error');toast('Delete failed');}
 }
 
-function loadDoc(id){
-  const doc=allDocs.find(d=>d.id===id);if(!doc)return;
-  currentDocId=id;
-  setDocType(doc.doc_type||'invoice');
-  {const _b=getBiz();
-  document.getElementById('biz-name').value=doc.biz_name||_b.name;
-  document.getElementById('biz-addr').value=doc.biz_addr||_b.addr;
-  document.getElementById('biz-phone').value=doc.biz_phone||_b.phone;
-  document.getElementById('biz-email').value=doc.biz_email||_b.email;}
-  document.getElementById('inv-num').value=doc.inv_num||'';
-  document.getElementById('job-num').value=doc.job_num||'';
-  document.getElementById('po-num').value=doc.po_num||'';
-  document.getElementById('inv-date').value=doc.inv_date||'';
-  document.getElementById('due-date').value=doc.due_date||'';
-  document.getElementById('client-name').value=doc.client_name||'';
-  document.getElementById('client-email').value=doc.client_email||'';
-  document.getElementById('client-addr').value=doc.client_addr||'';
-  document.getElementById('client-phone').value=doc.client_phone||'';
-  updatePhoneLink(doc.client_phone||'');
-  document.getElementById('tax-rate').value=doc.tax_rate||0;
-  document.getElementById('notes').value=doc.notes||'';
-  document.getElementById('tech-name').value=doc.technician||'';
-  items=(doc.items||[]).map(it=>({...it,id:Date.now()+Math.random()}));
-  const invFeeField=document.getElementById('inv-svc-fee');
-  if(invFeeField)invFeeField.value=doc.inv_svc_fee||doc.service_fee_deducted||0;
-  payStatus=doc.payment_status||( doc.paid?'paid':'unpaid');
-  payMethod=doc.payment_method||'';
-  setPayStatus(payStatus);
-  if(document.getElementById('amount-paid'))document.getElementById('amount-paid').value=doc.amount_paid||'';
-  if(document.getElementById('balance-due'))document.getElementById('balance-due').value=doc.balance_due||'';
-  if(document.getElementById('check-num'))document.getElementById('check-num').value=doc.check_num||'';
-  document.querySelectorAll('.pay-method-btn').forEach(b=>{
-    b.classList.toggle('active',b.textContent.toLowerCase().includes(payMethod)&&!!payMethod);
-  });
-  const checkField=document.getElementById('check-num-field');
-  if(checkField)checkField.style.display=payMethod==='check'?'block':'none';
-  renderItems();showTab('doc');
-  if((doc.doc_type||'invoice')==='estimate')loadEstPhotos(doc.inv_num);else{estPhotos=[];renderEstPhotos();}
-  setTimeout(()=>{refreshPhoneLinks();refreshAddrLinks();},100);
-  toast('Loaded — editing existing record');
-}
 
 // CUSTOMERS
 async function loadAndRenderCustomers(){
@@ -2083,25 +2050,13 @@ async function doSend(){
   const to=document.getElementById('e-to').value.trim();
   if(!to){toast('Enter a customer email');return;}
 
-  // Auto-save before sending so it always appears in Saved
+  // Save before sending so it always appears in Saved
   setSyncStatus('syncing');
-  const data=getForm();
-  // Mark as emailed
-  data.emailed=true;
-  data.emailed_to=to;
-  data.emailed_at=new Date().toISOString();
   try{
-    let result;
-    if(currentDocId){
-      result=await sb.from('docs').update(data).eq('id',currentDocId).select();
-    } else {
-      result=await sb.from('docs').insert(data).select();
-    }
-    if(result.error)throw result.error;
-    if(result.data&&result.data[0])currentDocId=result.data[0].id;
+    await withLock('doc',()=>docPushNow(true,{emailed:true,emailed_to:to,emailed_at:new Date().toISOString()}));
     setSyncStatus('ok');
   }catch(e){
-    setSyncStatus('error');
+    setSyncStatus('error');saveErr.doc=e.message;saveDocDraft();
     console.error('Auto-save before email failed:',e);
   }
 
@@ -2466,7 +2421,8 @@ function peGuessType(t){
   return '';
 }
 async function estimateFromWO(){
-  const d=getWOForm();
+  await flushWO();
+  const d=getWOForm();d._woId=currentWOId;
   const photos=(woPhotos||[]).filter(p=>!p.uploading&&(p.url||p.localSrc)).slice(0,6);
   if(!photos.length&&!(d.problem_description||'').trim()&&!(d.work_description||'').trim()){
     toast('Add a problem description or photos to the work order first');return;
@@ -2502,7 +2458,9 @@ async function estimateFromWO(){
   }
 }
 async function pePrepEstimateFromWO(d){
-  items=[];currentDocId=null;estPhotos=[];
+  await flushDoc();
+  startDocSession(null,d._woId);setInvFee(d.service_fee);
+  items=[];estPhotos=[];
   ['job-num','due-date','po-num','client-name','client-email','client-phone','client-addr','notes','amount-paid','balance-due','check-num'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   payMethod='';if(typeof setPayStatus==='function')setPayStatus('unpaid');
   document.querySelectorAll('.pay-method-btn').forEach(b=>b.classList.remove('active'));
@@ -2603,12 +2561,13 @@ let currentSigTarget=''; // 'tech' or 'sup'
 // ---- Auto WO number ----
 async function getNextWONumber(){
   try{
-    const {data}=await sb.from('work_orders').select('wo_num').order('created_at',{ascending:false});
+    const {data,error}=await sb.from('work_orders').select('wo_num').order('created_at',{ascending:false});
+    if(error)return '';
     if(!data||!data.length)return'WO-001';
     let max=0;
     data.forEach(d=>{const m=(d.wo_num||'').match(/(\d+)$/);if(m){const n=parseInt(m[1]);if(n>max)max=n;}});
     return'WO-'+String(max+1).padStart(3,'0');
-  }catch(e){return'WO-001';}
+  }catch(e){return '';}
 }
 
 // ---- WO Parts ----
@@ -2814,63 +2773,6 @@ function getWOForm(){
   };
 }
 
-// ---- Save WO ----
-function saveWO(){return oneAtATime('saveWO',saveWONow);}
-async function saveWONow(){
-  setSyncStatus('syncing');
-  const data=getWOForm();
-
-  const saveData={...data};
-  // Save only uploaded photo URLs (not base64 local previews)
-  if(saveData.wo_photos){
-    saveData.wo_photos=woPhotos
-      .filter(p=>p.url&&p.url.startsWith('http'))
-      .map(p=>({url:p.url,path:p.path}));
-  }
-
-  // Also check if tech_signature or supervisor_signature are too large
-  if(saveData.tech_signature&&saveData.tech_signature.length>50000)saveData.tech_signature='';
-  if(saveData.supervisor_signature&&saveData.supervisor_signature.length>50000)saveData.supervisor_signature='';
-
-  try{
-    let result,prevWO=null;
-    if(currentWOId){
-      const{data:before}=await sb.from('work_orders').select('*').eq('id',currentWOId).limit(1);
-      prevWO=before&&before[0]||null;
-      result=await sb.from('work_orders').update(saveData).eq('id',currentWOId).select();
-    } else {
-      result=await sb.from('work_orders').insert(saveData).select();
-    }
-    if(result.error){
-      console.error('Supabase error:',result.error);
-      throw new Error(result.error.message||'Save failed — '+result.error.message);
-    }
-    if(result.data&&result.data[0])currentWOId=result.data[0].id;
-    setSyncStatus('ok');
-
-    // Auto-add to calendar if appointment date set
-    if(data.appt_date)await addWOToCalendar(data,prevWO);
-
-    // Auto-add to schedule using appt_date (when job is scheduled)
-    if(data.appt_date){
-      await addWOToSchedule(data,prevWO);
-    } else if(data.wo_date){
-      // Fall back to WO date if no appointment date
-      await addWOToSchedule({...data, appt_date:data.wo_date},prevWO);
-    }
-
-    const errB=document.getElementById('wo-error-banner');
-    if(errB)errB.style.display='none';
-    toast('Work order saved & synced! ☁');
-  }catch(e){
-    setSyncStatus('error');
-    const errBanner=document.getElementById('wo-error-banner');
-    if(errBanner){errBanner.style.display='block';errBanner.textContent='❌ Save failed: '+e.message;}
-    toast('Save failed: '+e.message);
-    console.error('saveWO error:',e);
-  }
-}
-
 async function addWOToSchedule(data,prevWO){
   try{
     const schedDate=data.appt_date||data.wo_date;
@@ -2921,36 +2823,18 @@ async function addWOToSchedule(data,prevWO){
         color:'#7c3aed'
       });
     }
-    toast('Work order saved & added to schedule! 📅');
+    if(!quietSync)toast('Work order saved & added to schedule! 📅');
   }catch(e){
     console.error('addWOToSchedule error:',e);
   }
 }
 
-// ---- New WO ----
-async function newWO(silent){
-  if(!silent&&!confirm('Start a new work order? Unsaved changes will be lost.'))return;
-  woItems=[];woPhotos=[];techSigData='';supSigData='';currentWOId=null;quickNotes=[];resetChecklist();
-  const ids=['wo-num','wo-date','wo-priority','wo-swo-num','wo-service-fee','wo-appt-date','wo-appt-time','wo-requested-by','wo-department','wo-req-phone','wo-req-email','wo-building','wo-room','wo-floor','wo-address','wo-equip-name','wo-asset-tag','wo-serial','wo-make','wo-model','wo-equip-loc','wo-problem','wo-assigned','wo-start-date','wo-end-date','wo-labor-hrs','wo-work-desc','wo-incomplete-reason','wo-tech-sig-date','wo-supervisor','wo-sup-sig-date'];
-  ids.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  document.getElementById('wo-status').value='incomplete';
-  document.getElementById('wo-date').value=new Date().toISOString().split('T')[0];
-  const techPrev=document.getElementById('tech-sig-preview');
-  const supPrev=document.getElementById('sup-sig-preview');
-  if(techPrev){techPrev.style.display='none';}
-  if(supPrev){supPrev.style.display='none';}
-  document.getElementById('tech-sig-placeholder').style.display='flex';
-  document.getElementById('sup-sig-placeholder').style.display='flex';
-  document.getElementById('wo-status-field').value='open';
-  renderWOItems();renderWOPhotos();
-  const n=await getNextWONumber();
-  document.getElementById('wo-num').value=n;
-  if(!silent)toast('New work order — '+n);
-}
-
 // ---- Convert WO to Invoice ----
-function convertWOtoInvoice(){
-  if(!confirm('Convert this work order to an invoice?'))return;
+async function convertWOtoInvoice(asked){
+  if(!asked&&!confirm('Convert this work order to an invoice?'))return;
+  await flushWO();await flushDoc();
+  startDocSession(null,currentWOId);
+  document.getElementById('inv-num').value='';
   const d=getWOForm();
   // Switch to invoice tab and populate
   showTab('doc');
@@ -2993,48 +2877,13 @@ function convertWOtoInvoice(){
   if(d.wo_num)document.getElementById('job-num').value='WO-'+d.wo_num;
   if(d.swo_num)document.getElementById('po-num').value='SWO-'+d.swo_num;
   // Store service fee in hidden field for PDF/email use
-  const invSvcFeeEl=document.getElementById('inv-svc-fee');
-  if(invSvcFeeEl&&d.service_fee)invSvcFeeEl.value=parseFloat(d.service_fee)||0;
+  setInvFee(d.service_fee);
   renderItems();
-  getNextNumber('invoice').then(n=>document.getElementById('inv-num').value=n);
-  currentDocId=null; // Make sure it saves as new invoice
-  toast('Work order converted! Tap Save & Sync to save the invoice.');
+  getNextNumber('invoice').then(n=>{if(!document.getElementById('inv-num').value)document.getElementById('inv-num').value=n;});
+  toast('Work order converted! It saves by itself.');
 }
 
-// ---- Load WOs ----
-let woStatusFilter='all';
-function filterWOByStatus(status){
-  woStatusFilter=status;
-  document.querySelectorAll('#wo-status-filters .flt').forEach(b=>{
-    const txt=b.textContent.trim();
-    b.classList.toggle('on',
-      (status==='all'&&txt==='All')||
-      (status==='open'&&txt.includes('Open'))||
-      (status==='in_progress'&&txt.includes('Progress'))||
-      (status==='waiting_parts'&&txt.includes('Waiting'))||
-      (status==='scheduled'&&txt.includes('Scheduled'))||
-      (status==='completed'&&txt.includes('Completed'))
-    );
-  });
-  const filtered=status==='all'?allWOs:allWOs.filter(w=>(w.wo_status||'open')===status);
-  renderWOList(filtered);
-}
-
-async function loadAndRenderWOs(){
-  const c=document.getElementById('wo-saved-list');
-  c.innerHTML='<div class="loading">Loading...</div>';
-  setSyncStatus('syncing');
-  try{
-    const {data,error}=await sb.from('work_orders').select('*').order('created_at',{ascending:false});
-    if(error)throw error;
-    allWOs=data||[];
-    setSyncStatus('ok');
-    renderWOList(allWOs);
-  }catch(e){
-    setSyncStatus('error');
-    c.innerHTML='<div class="empty-state"><div class="icon">⚠️</div><p>Could not load.</p></div>';
-  }
-}
+function loadAndRenderWOs(){return refreshJobs();}
 
 function playPartsAlert(){
   try{
@@ -3053,122 +2902,7 @@ function playPartsAlert(){
   }catch(e){}
 }
 
-function renderWOList(wos){
-  const c=document.getElementById('wo-saved-list');
-  if(!wos.length){c.innerHTML='<div class="empty-state"><div class="icon">🔧</div><p>No work orders yet.</p></div>';return;}
 
-  // Check for waiting on parts
-  const waitingList=wos.filter(w=>(w.wo_status||'open')==='waiting_parts');
-  if(waitingList.length>0){
-    playPartsAlert();
-  }
-
-  const WO_STATUS_COLORS={
-    open:'#f59e0b',in_progress:'#1a5fa8',waiting_parts:'#ea580c',
-    waiting_approval:'#7c3aed',scheduled:'#0d9e6e',
-    completed:'#16a34a',closed:'#64748b',cancelled:'#dc2626'
-  };
-  const WO_STATUS_LABELS={
-    open:'🟡 Open',in_progress:'🔵 In Progress',waiting_parts:'🟠 Waiting Parts',
-    waiting_approval:'⏳ Waiting Approval',scheduled:'📅 Scheduled',
-    completed:'✅ Completed',closed:'🔒 Closed',cancelled:'❌ Cancelled'
-  };
-  // Build alert banner if any waiting on parts
-  const waitingCount=wos.filter(w=>(w.wo_status||'open')==='waiting_parts').length;
-  const alertBanner=waitingCount>0?`<div class="parts-alert-banner"><span style="font-size:22px">🟠</span><span>⚠️ ${waitingCount} Work Order${waitingCount>1?'s':''} Waiting on Parts!</span></div>`:'';
-
-  c.innerHTML=alertBanner+wos.map(wo=>`
-    <div class="saved-card ${(wo.wo_status||'open')==='waiting_parts'?'waiting-parts-card':''}">
-      <div style="flex:1;min-width:0;cursor:pointer" onclick="loadWO('${wo.id}')">
-        <div class="saved-name">${wo.wo_num||''} — ${wo.requested_by||'No requestor'}
-          ${wo.priority==='Emergency'?'<span class="badge" style="background:#fee2e2;color:#991b1b">🚨 EMERG</span>':''}
-        </div>
-        <div style="margin-top:4px">
-          <span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;color:white;background:${WO_STATUS_COLORS[wo.wo_status||'open']||'#f59e0b'}">${WO_STATUS_LABELS[wo.wo_status||'open']||'🟡 Open'}</span>
-        </div>
-        <div class="saved-meta" style="margin-top:3px">${wo.assigned_to?wo.assigned_to+' · ':''}${wo.appt_date?'📅 Appt: '+wo.appt_date:'No appt date'}${wo.swo_num?' · SWO '+wo.swo_num:''}</div>
-        ${wo.address?`<div style="font-size:11px;margin-top:2px"><a href="https://maps.google.com/?q=${encodeURIComponent(wo.address)}" target="_blank" style="color:#1a5fa8;text-decoration:none">📍 ${wo.address}</a></div>`:''}
-        ${wo.requester_phone?`<div style="font-size:11px;margin-top:2px"><a href="tel:${wo.requester_phone.replace(/\D/g,'')}" style="color:#1a5fa8;text-decoration:none">📞 ${wo.requester_phone}</a></div>`:''}
-      </div>
-      <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex-shrink:0">
-        <div style="display:flex;gap:4px">
-          <button onclick="quickStatusWO(event,'${wo.id}','${wo.wo_status||'open'}')" style="background:#e8f4fd;border:none;border-radius:8px;padding:5px 8px;cursor:pointer;font-size:12px;color:#1a5fa8;font-weight:600;white-space:nowrap">Status</button>
-          <button onclick="deleteWO('${wo.id}')" style="background:#fee2e2;border:none;border-radius:8px;padding:5px 8px;cursor:pointer;font-size:14px">🗑</button>
-        </div>
-        <button onclick="findWOInvoice('${wo.wo_num||''}')" style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:4px 8px;cursor:pointer;font-size:11px;color:#0d9e6e;font-weight:600;white-space:nowrap;width:100%">📄 Find Invoice</button>
-      </div>
-    </div>`).join('');
-}
-
-async function loadWO(id){
-  const wo=allWOs.find(w=>w.id===id);if(!wo)return;
-  currentWOId=id;
-  const fields={
-    'wo-num':wo.wo_num,'wo-date':wo.wo_date,'wo-priority':wo.priority,
-    'wo-swo-num':wo.swo_num,'wo-service-fee':wo.service_fee,
-    'wo-appt-date':wo.appt_date,'wo-appt-time':wo.appt_time,
-    'wo-requested-by':wo.requested_by,'wo-department':wo.department,
-    'wo-req-phone':wo.requester_phone,'wo-req-email':wo.requester_email,
-    'wo-building':wo.building,'wo-room':wo.room,'wo-floor':wo.floor,
-    'wo-address':wo.address,'wo-equip-name':wo.equipment_name,
-    'wo-asset-tag':wo.asset_tag,'wo-serial':wo.serial_num,
-    'wo-make':wo.make,'wo-model':wo.model,'wo-equip-loc':wo.equipment_location,
-    'wo-problem':wo.problem_description,'wo-assigned':wo.assigned_to,
-    'wo-start-date':wo.start_date,'wo-end-date':wo.end_date,
-    'wo-labor-hrs':wo.labor_hrs,'wo-work-desc':wo.work_description,
-    'wo-status':wo.status||'incomplete','wo-incomplete-reason':wo.incomplete_reason,
-    'wo-tech-sig-date':wo.tech_sig_date,'wo-supervisor':wo.supervisor,
-    'wo-sup-sig-date':wo.supervisor_sig_date
-  };
-  Object.entries(fields).forEach(([k,v])=>{const el=document.getElementById(k);if(el)el.value=v||'';});
-  woItems=(wo.parts||[]).map(p=>({...p,id:Date.now()+Math.random()}));
-  techSigData=wo.tech_signature||'';
-  supSigData=wo.supervisor_signature||'';
-  // ---- Always reset photos first then load this WO's photos ----
-  woPhotos=[];
-  if(wo.wo_photos&&wo.wo_photos.length>0){
-    woPhotos=wo.wo_photos.map(p=>{
-      if(typeof p==='string')return{url:p,path:'',localSrc:p,uploading:false};
-      return{url:p.url||'',path:p.path||'',localSrc:p.url||'',uploading:false};
-    }).filter(p=>p.url);
-  }
-  // If no photos in record, try loading from Supabase Storage by WO number
-  if(woPhotos.length===0&&wo.wo_num){
-    try{
-      const{data:files}=await sb.storage.from('wo-photos').list('wo-photos/'+wo.wo_num,{limit:50});
-      if(files&&files.length>0){
-        woPhotos=files.filter(f=>f.name&&!f.name.startsWith('.')).map(f=>{
-          const path='wo-photos/'+wo.wo_num+'/'+f.name;
-          const{data:urlData}=sb.storage.from('wo-photos').getPublicUrl(path);
-          return{url:urlData.publicUrl,path,localSrc:urlData.publicUrl,uploading:false};
-        });
-        // Auto-save the recovered URLs back to the work order
-        if(woPhotos.length>0&&currentWOId){
-          const photoUrls=woPhotos.map(p=>({url:p.url,path:p.path}));
-          await sb.from('work_orders').update({wo_photos:photoUrls}).eq('id',currentWOId);
-          toast('📷 '+woPhotos.length+' photo'+(woPhotos.length>1?'s':'')+' recovered!');
-        }
-      }
-    }catch(e){console.error('Photo recovery error:',e);}
-  }
-  // Show signatures
-  const techPrev=document.getElementById('tech-sig-preview');
-  const supPrev=document.getElementById('sup-sig-preview');
-  if(techSigData&&techPrev){techPrev.src=techSigData;techPrev.style.display='block';document.getElementById('tech-sig-placeholder').style.display='none';}
-  else{if(techPrev)techPrev.style.display='none';document.getElementById('tech-sig-placeholder').style.display='flex';}
-  if(supSigData&&supPrev){supPrev.src=supSigData;supPrev.style.display='block';document.getElementById('sup-sig-placeholder').style.display='none';}
-  else{if(supPrev)supPrev.style.display='none';document.getElementById('sup-sig-placeholder').style.display='flex';}
-  // Load checklist and quick notes
-  woChecklist=wo.checklist||{chk1:false,chk2:false,chk3:false,chk4:false,chk5:false,chk6:false,chk7:false};
-  quickNotes=wo.quick_notes||[];
-  loadChecklist(woChecklist);
-  renderQuickNotes();
-  renderWOItems();
-  renderWOPhotos();
-  showTab('workorder');
-  setTimeout(()=>{refreshPhoneLinks();refreshAddrLinks();},100);
-  toast('Work order loaded');
-}
 
 async function quickStatusWO(event,id,currentStatus){
   event.stopPropagation();
@@ -3178,9 +2912,9 @@ async function quickStatusWO(event,id,currentStatus){
     {val:'waiting_parts',label:'🟠 Waiting on Parts'},
     {val:'waiting_approval',label:'⏳ Waiting on Approval'},
     {val:'scheduled',label:'📅 Scheduled'},
-    {val:'completed',label:'✅ Completed'},
-    {val:'closed',label:'🔒 Closed'},
-    {val:'cancelled',label:'❌ Cancelled'}
+    {val:'completed',label:'✅ Work Done (stays on Current)'},
+    {val:'closed',label:'📁 Finished (moves to Finished)'},
+    {val:'cancelled',label:'❌ Cancelled (moves to Finished)'}
   ];
   // Build quick picker
   const opts=statuses.map(s=>`<button onclick="setWOStatus('${id}','${s.val}')" style="width:100%;padding:10px 14px;text-align:left;border:none;background:${s.val===currentStatus?'#e8f4fd':'white'};font-size:14px;cursor:pointer;border-bottom:1px solid #f1f5f9;font-family:inherit;font-weight:${s.val===currentStatus?'700':'400'}">${s.label}</button>`).join('');
@@ -3190,51 +2924,11 @@ async function quickStatusWO(event,id,currentStatus){
 }
 
 async function setWOStatus(id,status){
-  setSyncStatus('syncing');
-  try{
-    await sb.from('work_orders').update({wo_status:status}).eq('id',id);
-    const wo=allWOs.find(w=>w.id===id);
-    if(wo)wo.wo_status=status;
-    // Also update the form if this WO is loaded
-    if(currentWOId===id)document.getElementById('wo-status-field').value=status;
-    setSyncStatus('ok');
-    document.getElementById('quick-status-modal').classList.remove('open');
-    renderWOList(allWOs);
-    toast('Status updated!');
-  }catch(e){setSyncStatus('error');toast('Update failed');}
+  document.getElementById('quick-status-modal').classList.remove('open');
+  if(status==='closed'){finishJob(id);return;}
+  if(await jobAction(id,()=>putJobStatus(id,status)))toast('Status updated!');
 }
 
-async function deleteWO(id){
-  if(!confirm('Delete this work order? This will also remove it from the Schedule and Calendar.'))return;
-  setSyncStatus('syncing');
-  try{
-    // Get the WO data first so we can clean up related records
-    const wo=allWOs.find(w=>w.id===id);
-
-    // Delete the work order
-    await sb.from('work_orders').delete().eq('id',id);
-
-    // Clean up schedule entries with matching wo_num
-    if(wo&&wo.wo_num){
-      await sb.from('schedules').delete().eq('wo_num',wo.wo_num);
-    }
-
-    // Clean up calendar events with matching title pattern
-    if(wo&&wo.requested_by){
-      const titlePattern=(wo.requested_by||'')+(wo.swo_num?' - SWO '+wo.swo_num:'');
-      await sb.from('calendar_events').delete().ilike('title','%'+titlePattern+'%');
-    }
-
-    allWOs=allWOs.filter(w=>w.id!==id);
-    renderWOList(allWOs);
-    setSyncStatus('ok');
-    toast('Work order and related schedule/calendar entries deleted!');
-  }catch(e){
-    setSyncStatus('error');
-    toast('Delete failed: '+e.message);
-    console.error(e);
-  }
-}
 
 // ---- WO Email ----
 function emailWO(){
@@ -3493,7 +3187,7 @@ function handleWOPhotos(input){
     const r=new FileReader();
     r.onload=e=>{
       const localSrc=e.target.result;
-      const tempId='temp_'+Date.now();
+      const tempId='temp_'+Date.now()+'_'+Math.floor(Math.random()*1e6);
       woPhotos.push({url:'',path:'',localSrc,tempId,uploading:true});
       renderWOPhotos();
       // Upload to Supabase Storage
@@ -3504,19 +3198,16 @@ function handleWOPhotos(input){
   input.value='';
 }
 
-async function uploadWOPhoto(file,tempId,retryCount=0){
-  if(!currentWOId){
-    toast('⚠️ Save the work order first before adding photos');
-    const idx=woPhotos.findIndex(p=>p.tempId===tempId);
-    if(idx>=0)woPhotos[idx].uploading=false;
-    renderWOPhotos();
-    return;
+async function uploadWOPhoto(file,tempId,retryCount=0,woId=null,woNum=''){
+  if(!woId){
+    // A new work order is saved first so the photo has a job to go on
+    if(!currentWOId){try{await woPush(true);}catch(e){}}
+    woId=currentWOId;woNum=document.getElementById('wo-num').value;
   }
-  const woNum=document.getElementById('wo-num').value||'unknown';
-  if(woNum==='unknown'){
-    toast('⚠️ Enter a WO number before adding photos');
+  if(!woId||!woNum){
+    toast('⚠️ No connection. Save the work order, then add the photo again');
     const idx=woPhotos.findIndex(p=>p.tempId===tempId);
-    if(idx>=0)woPhotos[idx].uploading=false;
+    if(idx>=0){woPhotos[idx].uploading=false;woPhotos[idx].failed=true;}
     renderWOPhotos();
     return;
   }
@@ -3525,7 +3216,7 @@ async function uploadWOPhoto(file,tempId,retryCount=0){
   try{
     const timestamp=Date.now();
     const ext=(file.name||'photo.jpg').split('.').pop()||'jpg';
-    const path=`wo-photos/${woNum}/${timestamp}.${ext}`;
+    const path=`wo-photos/${woNum}/${timestamp}_${Math.floor(Math.random()*1000)}.${ext}`;
     const{data,error}=await sb.storage.from('wo-photos').upload(path,file,{
       contentType:file.type||'image/jpeg',
       upsert:true
@@ -3537,7 +3228,15 @@ async function uploadWOPhoto(file,tempId,retryCount=0){
     if(idx>=0){woPhotos[idx]={url,path,localSrc:woPhotos[idx].localSrc,uploading:false,failed:false};}
     renderWOPhotos();
     toast('Photo uploaded! ✅');
-    await autoSaveWOPhotos();
+    // Add it to the job it was taken for, even if another job is open now
+    await withLock('wo',async()=>{
+      const rows=await must(sb.from('work_orders').select('wo_photos').eq('id',woId).limit(1));
+      const list=(rows[0]&&rows[0].wo_photos)||[];
+      if(!list.some(p=>p&&p.path===path))list.push({url,path});
+      await must(sb.from('work_orders').update({wo_photos:list}).eq('id',woId));
+      if(currentWOId===woId&&woBase)woBase.wo_photos=[...(woBase.wo_photos||[]).filter(p=>p.path!==path),{url,path}];
+      if(currentWOId===woId&&!woPhotos.some(p=>p.path===path)){woPhotos.push({url,path,localSrc:url,uploading:false});renderWOPhotos();}
+    });
   }catch(e){
     console.error('Photo upload failed:',e);
     const idx=woPhotos.findIndex(p=>p.tempId===tempId);
@@ -3547,7 +3246,7 @@ async function uploadWOPhoto(file,tempId,retryCount=0){
       renderWOPhotos();
       const minsLeft=Math.round(((MAX_RETRIES-retryCount)*RETRY_DELAY)/60000);
       toast('Upload failed — retrying in 30s (attempt '+(retryCount+1)+'/'+MAX_RETRIES+')');
-      setTimeout(()=>uploadWOPhoto(file,tempId,retryCount+1),RETRY_DELAY);
+      setTimeout(()=>uploadWOPhoto(file,tempId,retryCount+1,woId,woNum),RETRY_DELAY);
     } else {
       // All retries failed — save to phone as failsafe
       if(idx>=0){woPhotos[idx].uploading=false;woPhotos[idx].failed=true;}
@@ -3570,18 +3269,6 @@ function savePhotoToPhone(dataUrl,woNum,tempId){
 
 
 // Auto-save photo URLs to work order record after upload
-async function autoSaveWOPhotos(){
-  if(!currentWOId)return; // Can only auto-save if WO already exists in DB
-  try{
-    const photoUrls=woPhotos
-      .filter(p=>p.url&&p.url.startsWith('http'))
-      .map(p=>({url:p.url,path:p.path}));
-    await sb.from('work_orders').update({wo_photos:photoUrls}).eq('id',currentWOId);
-    console.log('Photos auto-saved to work order');
-  }catch(e){
-    console.error('Photo auto-save failed:',e);
-  }
-}
 
 function renderWOPhotos(){
   const grid=document.getElementById('wo-photos-grid');
@@ -3621,8 +3308,6 @@ async function autoFillWO(){
   if(!text){toast('Please paste the warranty work order text');return;}
 
   // Always import into a BRAND NEW work order so a saved one is never overwritten
-  const hasUnsaved=!currentWOId&&(document.getElementById('wo-requested-by').value||document.getElementById('wo-problem').value);
-  if(hasUnsaved&&!confirm('The current work order has unsaved info. Replace it with the imported one?'))return;
   await newWO(true);
 
   try{
@@ -3729,7 +3414,7 @@ async function autoFillWO(){
 
     closeImportWO();
     setTimeout(()=>{refreshPhoneLinks();refreshAddrLinks();},100);
-    toast('Work order filled in! Review and save.');
+    toast('Work order filled in! Look it over.');
 
   }catch(e){
     console.error(e);
@@ -3866,7 +3551,7 @@ function showDayEvents(dateStr){
     list.innerHTML='<div class="empty-state" style="padding:20px"><p>No jobs scheduled. Tap + Add Job to schedule one.</p></div>';
   } else {
     list.innerHTML=dayEvents.map(ev=>`
-      <div class="event-card" onclick="editEvent('${ev.id}')">
+      <div class="event-card" onclick="openCalJob('${ev.id}')">
         <div class="event-left">
           <div class="event-title">${ev.title||'Untitled'}</div>
           <div class="event-meta">
@@ -3876,7 +3561,7 @@ function showDayEvents(dateStr){
           </div>
           ${ev.address?`<div class="event-meta">${ev.address}</div>`:''}
         </div>
-        <span class="event-badge" style="background:${EVENT_COLORS[ev.event_type]||'#1a5fa8'}">${EVENT_LABELS[ev.event_type]||'Job'}</span>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex-shrink:0"><span class="event-badge" style="background:${EVENT_COLORS[ev.event_type]||'#1a5fa8'}">${EVENT_LABELS[ev.event_type]||'Job'}</span><button class="job-btn" onclick="event.stopPropagation();editEvent('${ev.id}')">✏️ Edit time</button></div>
       </div>`).join('');
   }
 
@@ -3897,7 +3582,7 @@ function renderUpcoming(){
     return;
   }
   c.innerHTML=upcoming.map(ev=>`
-    <div class="event-card" onclick="editEvent('${ev.id}')">
+    <div class="event-card" onclick="openCalJob('${ev.id}')">
       <div class="event-left">
         <div class="event-title">${ev.title||'Untitled'}</div>
         <div class="event-meta">
@@ -3907,7 +3592,7 @@ function renderUpcoming(){
         </div>
         ${ev.customer_name?`<div class="event-meta">👤 ${ev.customer_name}${ev.address?' · '+ev.address:''}</div>`:''}
       </div>
-      <span class="event-badge" style="background:${EVENT_COLORS[ev.event_type]||'#1a5fa8'}">${EVENT_LABELS[ev.event_type]||'Job'}</span>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex-shrink:0"><span class="event-badge" style="background:${EVENT_COLORS[ev.event_type]||'#1a5fa8'}">${EVENT_LABELS[ev.event_type]||'Job'}</span><button class="job-btn" onclick="event.stopPropagation();editEvent('${ev.id}')">✏️ Edit time</button></div>
     </div>`).join('');
 }
 
@@ -4776,7 +4461,7 @@ function renderSchedule(){
     html+=`<div style="font-size:11px;font-weight:700;color:#1a5fa8;text-transform:uppercase;letter-spacing:.05em;margin:10px 0 6px">👤 ${tech}</div>`;
     byTech[tech].forEach(job=>{
       html+=`<div style="background:#f8fafc;border-left:4px solid ${job.color||'#1a5fa8'};border-radius:0 10px 10px 0;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start">
-        <div style="flex:1;cursor:pointer" onclick="editScheduleEntry('${job.id}')">
+        <div style="flex:1;cursor:pointer" onclick="openSchedJob('${job.id}')">
           <div style="font-size:13px;font-weight:600;color:#1a1a1a">${job.job_title||'Job'}</div>
           <div style="font-size:11px;color:#94a3b8;margin-top:2px">
             ${job.start_time?formatTime(job.start_time)+(job.end_time?' – '+formatTime(job.end_time):''):'No time set'}
@@ -4788,6 +4473,7 @@ function renderSchedule(){
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;margin-left:8px;flex-shrink:0">
           <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;color:white;background:${statusColors[job.status||'pending']}">${statusLabels[job.status||'pending']}</span>
+          <button class="job-btn" style="padding:6px 8px;font-size:11px" onclick="editScheduleEntry('${job.id}')">✏️ Edit time</button>
           <button onclick="startTimerFromSchedule('${job.id}')" style="background:#0d9e6e;color:white;border:none;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap">▶ Start</button>
         </div>
       </div>`;
@@ -4972,7 +4658,7 @@ async function loadJobDropdown(){
     }
 
     if(wos){
-      wos.forEach(w=>{
+      wos.filter(w=>!(w.wo_status||'').startsWith('deleted')).forEach(w=>{
         const label='WO '+w.wo_num+(w.requested_by?' — '+w.requested_by:'');
         if(!jobDropdownList.find(j=>j.wo===w.wo_num)){
           jobDropdownList.push({label,desc:w.requested_by||'Work Order '+w.wo_num,wo:w.wo_num});
@@ -5534,30 +5220,6 @@ function refreshAddrLinks(){
 
 
 // ---- Find invoice linked to a work order ----
-async function findWOInvoice(woNum){
-  if(!woNum){toast('No WO number on this work order');return;}
-  setSyncStatus('syncing');
-  try{
-    // Search invoices by job_num containing the WO number
-    const{data,error}=await sb.from('docs')
-      .select('*')
-      .ilike('job_num','%'+woNum+'%')
-      .order('created_at',{ascending:false});
-    if(error)throw error;
-    if(!data||!data.length){
-      toast('No invoice found for WO-'+woNum+' — create one by tapping Convert to Invoice');
-      return;
-    }
-    // Load the most recent matching invoice
-    setSyncStatus('ok');
-    allDocs=[...allDocs.filter(d=>!data.find(x=>x.id===d.id)),...data];
-    loadDoc(data[0].id);
-    toast('Invoice found for WO-'+woNum+'!');
-  }catch(e){
-    setSyncStatus('error');
-    toast('Search failed: '+e.message);
-  }
-}
 
 
 // === DIAGNOSTIC MODULE ===
@@ -7685,8 +7347,6 @@ function addQuickNote(){
   quickNotes.push(note);
   if(input)input.value='';
   renderQuickNotes();
-  // Auto-save if WO exists
-  if(currentWOId)autoSaveQuickNotes();
 }
 
 function renderQuickNotes(){
@@ -7706,15 +7366,8 @@ function renderQuickNotes(){
 function deleteQuickNote(i){
   quickNotes.splice(i,1);
   renderQuickNotes();
-  if(currentWOId)autoSaveQuickNotes();
 }
 
-async function autoSaveQuickNotes(){
-  if(!currentWOId)return;
-  try{
-    await sb.from('work_orders').update({quick_notes:quickNotes}).eq('id',currentWOId);
-  }catch(e){console.error('Quick notes save error:',e);}
-}
 
 // ============================================================
 // FEATURE: APPOINTMENT REMINDERS
@@ -8253,6 +7906,866 @@ window.addEventListener('load',()=>{
   initPIN();
 });
 
+
+// === JOBS MODULE ===
+// ============================================================
+// JOBS: Current / Finished / Trash lists, full job page, paperwork links
+// ============================================================
+let jobLinks={};          // invoice/estimate id -> work order id ('none' = kept off every job)
+let jobsView='current';
+let jobsStatus='all';
+let openJobId=null;
+let jobsLoaded=false;
+
+const JOB_STATUS={
+  open:['🟡 Open','#f59e0b'],in_progress:['🔵 In Progress','#1a5fa8'],waiting_parts:['🟠 Waiting Parts','#ea580c'],
+  waiting_approval:['⏳ Waiting Approval','#7c3aed'],scheduled:['📅 Scheduled','#0d9e6e'],
+  completed:['✅ Work Done','#16a34a'],closed:['📁 Finished','#64748b'],cancelled:['❌ Cancelled','#dc2626']
+};
+const jsArg=s=>esc(String(s==null?'':s).replace(/[^\w-]/g,''));
+const money=n=>'$'+(parseFloat(n)||0).toFixed(2);
+const digits=s=>String(s||'').replace(/\D/g,'');
+function jobState(wo){
+  const s=wo.wo_status||'open';
+  if(s.startsWith('deleted'))return 'trash';
+  return s==='closed'||s==='cancelled'?'finished':'current';
+}
+function jobStatusPill(wo){
+  let s=wo.wo_status||'open';if(s.startsWith('deleted_'))s=s.slice(8);
+  const v=JOB_STATUS[s]||JOB_STATUS.open;
+  return `<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;color:white;background:${v[1]}">${v[0]}</span>`;
+}
+const jobName=wo=>wo.requested_by||'No name';
+
+// Supabase reports problems in .error instead of throwing. This makes them throw.
+async function must(q){const r=await q;if(r.error)throw new Error(r.error.message||'Cloud error');return r.data;}
+async function putSetting(key,value){
+  await must(sb.from('settings').upsert({setting_key:key,setting_value:typeof value==='string'?value:JSON.stringify(value)},{onConflict:'setting_key'}));
+}
+
+async function loadJobs(){
+  const[wos,docs,links]=await Promise.all([
+    must(sb.from('work_orders').select('*').order('created_at',{ascending:false})),
+    must(sb.from('docs').select('*').order('created_at',{ascending:false})),
+    must(sb.from('settings').select('setting_key,setting_value').like('setting_key','job_link_%'))
+  ]);
+  allWOs=wos||[];allDocs=docs||[];
+  jobLinks={};(links||[]).forEach(l=>{jobLinks[l.setting_key.slice(9)]=l.setting_value;});
+  jobsLoaded=true;
+  const sc=document.getElementById('saved-count');if(sc)sc.textContent=allDocs.length;
+}
+async function refreshJobs(){
+  setSyncStatus('syncing');
+  try{
+    await loadJobs();setSyncStatus('ok');
+    renderJobs();
+    if(openJobId)renderJobPage();
+    renderStrips();
+    return true;
+  }catch(e){
+    setSyncStatus('error');console.error('Jobs load error:',e);
+    if(jobsLoaded){renderJobs();toast('Offline. Showing the last list.');}
+    else document.getElementById('jobs-list').innerHTML='<div class="empty-state"><div class="icon">⚠️</div><p>Could not load your jobs. Check your connection.</p></div>';
+    return false;
+  }
+}
+
+// ---- Which job does an invoice or estimate belong to? ----
+function normWO(s){return String(s||'').toUpperCase().trim().replace(/^(WO[\s#:-]*)+/,'').replace(/[^A-Z0-9]/g,'').replace(/^0+(?=\w)/,'');}
+function docWONum(doc){const j=String(doc.job_num||'').trim();return /^WO/i.test(j)?normWO(j):'';}
+function docSWO(doc){
+  const m=(String(doc.po_num||'')+' '+String(doc.job_num||'')).match(/SWO[\s#:-]*(\d{5,})/i);
+  return m?m[1]:'';
+}
+function sameCustomer(a,b){
+  a=calNorm(a);b=calNorm(b);
+  if(!a||!b)return false;
+  return a===b||a.includes(b)||b.includes(a);
+}
+function jobForDoc(doc){
+  const link=jobLinks[doc.id];
+  if(link==='none')return null;
+  if(link){const wo=allWOs.find(w=>w.id===link);if(wo)return wo;}
+  const live=[...allWOs].sort((a,b)=>(jobState(a)==='trash')-(jobState(b)==='trash'));
+  const num=docWONum(doc),swo=docSWO(doc);
+  if(num){
+    const hits=live.filter(w=>normWO(w.wo_num)===num);
+    const hit=hits.find(w=>swo&&digits(w.swo_num)===swo)||hits.find(w=>sameCustomer(w.requested_by,doc.client_name)&&!(swo&&w.swo_num&&digits(w.swo_num)!==swo))||hits.find(w=>!doc.client_name||!w.requested_by);
+    if(hit)return hit;
+  }
+  if(swo){const hits=live.filter(w=>digits(w.swo_num)===swo);if(hits.length)return hits[0];}
+  return null;
+}
+const jobDocs=wo=>allDocs.filter(d=>{const j=jobForDoc(d);return j&&j.id===wo.id;});
+const isEst=d=>d.doc_type==='estimate';
+const isPaid=d=>d.paid===true||d.payment_status==='paid';
+function docDue(d){
+  if(isPaid(d))return 0;
+  const t=parseFloat(d.total)||0;
+  return d.payment_status==='partial'?Math.max(0,t-(parseFloat(d.amount_paid)||0)):t;
+}
+function docPill(d){
+  if(isEst(d))return `<span class="badge badge-est">EST ${esc(d.inv_num)} · ${money(d.total)}</span>`;
+  const p=isPaid(d),part=d.payment_status==='partial';
+  return `<span class="badge" style="background:${p?'#dcfce7':part?'#ffedd5':'#fee2e2'};color:${p?'#166534':part?'#9a3412':'#991b1b'}">${esc(d.inv_num)} · ${p?'Paid':'Owes '+money(docDue(d))}</span>`;
+}
+
+// ---- Lists ----
+function jobMatches(wo,q){
+  if(!q)return true;
+  const text=[wo.requested_by,wo.wo_num,wo.swo_num,wo.address,wo.department,wo.requester_email,wo.problem_description,wo.equipment_name,wo.assigned_to,...jobDocs(wo).map(d=>d.inv_num)].join(' ').toLowerCase();
+  const qd=digits(q);
+  return q.split(/\s+/).every(w=>text.includes(w))||(qd.length>=4&&!/[a-z]/.test(q)&&digits(wo.requester_phone).includes(qd));
+}
+function setJobsView(v){jobsView=v;renderJobs();}
+function setJobsStatus(s){jobsStatus=s;renderJobs();}
+function renderJobs(){
+  const q=(document.getElementById('jobs-search').value||'').toLowerCase().trim();
+  const groups={current:[],finished:[],trash:[]};
+  allWOs.forEach(w=>groups[jobState(w)].push(w));
+  const hits={};Object.keys(groups).forEach(k=>hits[k]=groups[k].filter(w=>jobMatches(w,q)));
+  const names={current:'Current',finished:'Finished',trash:'🗑 Trash'};
+  document.getElementById('jobs-views').innerHTML=Object.keys(names).map(k=>
+    `<button onclick="setJobsView('${k}')" class="jobs-view${k===jobsView?' on':''}">${names[k]} (${q?hits[k].length:groups[k].length})</button>`).join('');
+  const sf=document.getElementById('jobs-status');
+  sf.style.display=jobsView==='current'?'flex':'none';
+  sf.innerHTML=['all','open','in_progress','waiting_parts','waiting_approval','scheduled','completed'].map(s=>
+    `<span class="flt${s===jobsStatus?' on':''}" onclick="setJobsStatus('${s}')">${s==='all'?'All':JOB_STATUS[s][0]}</span>`).join('');
+  let list=hits[jobsView];
+  if(jobsView==='current'&&jobsStatus!=='all')list=list.filter(w=>(w.wo_status||'open')===jobsStatus);
+  const waiting=groups.current.filter(w=>w.wo_status==='waiting_parts').length;
+  let html='';
+  if(jobsView==='current'&&waiting&&!q)html+=`<div class="parts-alert-banner"><span style="font-size:22px">🟠</span><span>${waiting} job${waiting>1?'s':''} waiting on parts</span></div>`;
+  if(jobsView==='trash')html+='<p class="jobs-hint">Jobs stay here until you put them back or delete them forever.</p>';
+  if(q)Object.keys(names).filter(k=>k!==jobsView&&hits[k].length).forEach(k=>{
+    html+=`<button class="jobs-also" onclick="setJobsView('${k}')">${hits[k].length} match${hits[k].length>1?'es':''} in ${k==='current'?'Current':k==='finished'?'Finished':'Trash'} →</button>`;
+  });
+  if(!list.length)html+=`<div class="empty-state"><div class="icon">${q?'🔍':'📂'}</div><p>${q?'No match in this list.':jobsView==='current'?'No jobs here.':jobsView==='finished'?'No finished jobs yet. Tap Finish Job on a job to move it here.':'Trash is empty.'}</p></div>`;
+  html+=list.map(jobCard).join('');
+  document.getElementById('jobs-list').innerHTML=html;
+}
+function jobCard(wo){
+  const id=jsArg(wo.id),st=jobState(wo),addr=wo.address||wo.department||'';
+  const docs=jobDocs(wo);
+  const btns=st==='current'
+    ?`<button class="job-btn" onclick="quickStatusWO(event,'${id}','${jsArg(wo.wo_status||'open')}')">Status</button><button class="job-btn green" onclick="finishJob('${id}')">✅ Finish Job</button>`
+    :st==='finished'
+    ?`<button class="job-btn" onclick="reopenJob('${id}')">↩ Move Back to Current</button>`
+    :`<button class="job-btn green" onclick="restoreJob('${id}')">↩ Put Back</button><button class="job-btn red" onclick="deleteJobForever('${id}')">Delete Forever</button>`;
+  return `<div class="job-card${st==='current'&&wo.wo_status==='waiting_parts'?' waiting-parts-card':''}">
+    <div style="cursor:pointer" onclick="openJob('${id}')">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+        <div class="saved-name">${esc(jobName(wo))}${wo.priority==='Emergency'?' <span class="badge" style="background:#fee2e2;color:#991b1b">🚨 EMERG</span>':''}</div>${jobStatusPill(wo)}
+      </div>
+      <div class="job-meta">${esc(wo.wo_num||'')}${wo.swo_num?' · SWO '+esc(wo.swo_num):''}${wo.appt_date?' · 📅 '+esc(wo.appt_date):''}${wo.assigned_to?' · '+esc(wo.assigned_to):''}</div>
+      ${addr?`<div class="job-meta">📍 ${esc(addr)}</div>`:''}
+      ${wo.problem_description?`<div class="job-prob">${esc(wo.problem_description)}</div>`:''}
+      ${docs.length?`<div class="job-pills">${docs.map(docPill).join('')}</div>`:''}
+    </div>
+    <div class="job-btns">${btns}</div>
+  </div>`;
+}
+
+// ---- Full job page ----
+function showJobsList(){
+  openJobId=null;
+  document.getElementById('jobs-list-view').style.display='block';
+  document.getElementById('job-page').style.display='none';
+  renderJobs();window.scrollTo(0,0);
+}
+async function openJob(id){
+  openJobId=id;
+  if(currentWOId===id)await flushWO();
+  await flushDoc();
+  if(openJobId!==id)return;
+  showTab('jobs',true);
+  document.getElementById('jobs-list-view').style.display='none';
+  document.getElementById('job-page').style.display='block';
+  if(jobsLoaded)renderJobPage();else document.getElementById('job-page').innerHTML='<div class="loading">Loading...</div>';
+  window.scrollTo(0,0);
+  await refreshJobs();
+}
+function jobLine(label,v){return v?`<div class="job-line"><span>${label}</span><div>${esc(v)}</div></div>`:'';}
+function docRow(d,wo){
+  const id=jsArg(d.id);
+  return `<div class="job-doc"><div style="flex:1;min-width:0;cursor:pointer" onclick="loadDoc('${id}')">
+      <div style="font-size:14px;font-weight:700">${isEst(d)?'📋 Estimate':'📄 Invoice'} ${esc(d.inv_num)}</div>
+      <div class="job-meta">${esc(d.inv_date||'')}${d.payment_method?' · '+esc(d.payment_method):''}${d.emailed?' · ✉ Sent':''}</div></div>
+    <div style="text-align:right;flex-shrink:0"><div style="font-size:14px;font-weight:700;color:#1a5fa8">${money(d.total)}</div>
+      ${isEst(d)?'':`<div style="font-size:11px;font-weight:700;color:${isPaid(d)?'#166534':'#b91c1c'}">${isPaid(d)?'✅ Paid':'Owes '+money(docDue(d))}</div>`}</div>
+    <button class="job-x" title="Take off this job" onclick="detachDoc('${id}')">✕</button></div>`;
+}
+function renderJobPage(){
+  const c=document.getElementById('job-page');
+  const wo=allWOs.find(w=>w.id===openJobId);
+  if(!wo){c.innerHTML='<button class="job-back" onclick="showJobsList()">← All Jobs</button><div class="empty-state"><p>This job is no longer in the cloud.</p></div>';return;}
+  const id=jsArg(wo.id),st=jobState(wo),docs=jobDocs(wo);
+  const inv=docs.filter(d=>!isEst(d)),est=docs.filter(isEst);
+  const addr=wo.address||wo.department||'',ph=digits(wo.requester_phone);
+  const photos=(Array.isArray(wo.wo_photos)?wo.wo_photos:[]).map(p=>typeof p==='string'?p:p&&p.url).filter(u=>/^https?:/.test(u||''));
+  const parts=(Array.isArray(wo.parts)?wo.parts:[]).filter(p=>p.desc);
+  const notes=Array.isArray(wo.quick_notes)?wo.quick_notes:[];
+  const chk=wo.checklist||{},done=[1,2,3,4,5,6,7].filter(i=>chk['chk'+i]).length;
+  const due=inv.reduce((s,d)=>s+docDue(d),0);
+  const maybe=st==='trash'?[]:allDocs.filter(d=>!jobForDoc(d)&&jobLinks[d.id]!=='none'&&(sameCustomer(d.client_name,wo.requested_by)||(docWONum(d)&&docWONum(d)===normWO(wo.wo_num))));
+  const top=st==='current'
+    ?`<button class="job-btn big green" onclick="finishJob('${id}')">✅ Finish Job</button>`
+    :st==='finished'?`<button class="job-btn big" onclick="reopenJob('${id}')">↩ Move Back to Current</button>`
+    :`<button class="job-btn big green" onclick="restoreJob('${id}')">↩ Put Back</button>`;
+  c.innerHTML=`
+    <button class="job-back" onclick="showJobsList()">← All Jobs</button>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="font-size:19px;font-weight:700">${esc(jobName(wo))}</div>${jobStatusPill(wo)}</div>
+      <div class="job-meta" style="font-size:13px">${esc(wo.wo_num||'')}${wo.swo_num?' · SWO '+esc(wo.swo_num):''}</div>
+      ${addr?`<a class="job-link" target="_blank" href="https://maps.google.com/?q=${encodeURIComponent(addr)}">📍 ${esc(addr)}</a>`:''}
+      ${ph?`<a class="job-link" href="tel:${ph}">📞 ${esc(wo.requester_phone)}</a>`:''}
+      ${wo.requester_email?`<div class="job-meta" style="font-size:13px">✉ ${esc(wo.requester_email)}</div>`:''}
+      ${wo.appt_date?`<div style="font-size:13px;margin-top:6px">📅 Appointment: <b>${esc(wo.appt_date)}${wo.appt_time?' · '+esc(wo.appt_time):''}</b></div>`:''}
+      <div class="job-btns">${st==='trash'?'':`<button class="job-btn big" onclick="editJobWO('${id}')">✏️ Edit Work Order</button>`}${top}</div>
+    </div>
+    <div class="card"><div class="card-title">Invoices & Estimates</div>
+      ${due>0?`<div class="job-due">Still owed: ${money(due)}</div>`:''}
+      ${docs.length?inv.map(d=>docRow(d,wo)).join('')+est.map(d=>docRow(d,wo)).join(''):'<p class="jobs-hint">None on this job yet.</p>'}
+      ${maybe.length?`<div class="job-maybe"><b>Might belong to this job:</b>${maybe.slice(0,5).map(d=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><span>${isEst(d)?'Estimate':'Invoice'} ${esc(d.inv_num)} · ${esc(d.client_name||'')} · ${money(d.total)}</span><button class="job-btn" onclick="attachDoc('${jsArg(d.id)}')">Attach</button></div>`).join('')}</div>`:''}
+      ${st==='trash'?'':`<div class="job-btns"><button class="job-btn" onclick="jobNewInvoice('${id}')">＋ Invoice</button><button class="job-btn" onclick="jobNewEstimate('${id}')">＋ Estimate</button><button class="job-btn" onclick="openAttach()">📎 Attach</button></div>`}
+    </div>
+    <div class="card"><div class="card-title">The Job</div>
+      ${jobLine('Problem',wo.problem_description)}${jobLine('Work done',wo.work_description)}
+      ${jobLine('Equipment',[wo.equipment_name,wo.make,wo.model,wo.serial_num?'Serial '+wo.serial_num:''].filter(Boolean).join(', '))}
+      ${jobLine('Technician',wo.assigned_to)}${jobLine('Labor hours',wo.labor_hrs)}
+      ${parts.length?`<div class="job-line"><span>Parts</span><div>${parts.map(p=>`${esc(p.qty||1)} × ${esc(p.desc)}${p.unitCost?' · '+money((p.qty||1)*p.unitCost):''}`).join('<br>')}</div></div>`:''}
+      <div class="job-line"><span>Checklist</span><div>${done} of 7 done</div></div>
+      ${wo.tech_signature||wo.supervisor_signature?'<div class="job-line"><span>Signature</span><div>✍ On file</div></div>':''}
+      ${notes.length?`<div class="job-line"><span>Notes</span><div>${notes.map(n=>`<div style="margin-bottom:5px">${esc(n.text)}<div class="job-meta" style="margin:0">${esc(n.time||'')}${n.tech?' · '+esc(n.tech):''}</div></div>`).join('')}</div></div>`:''}
+    </div>
+    <div class="card"><div class="card-title">Photos (${photos.length})</div>
+      ${photos.length?`<div class="photos-grid">${photos.map((u,i)=>`<div class="photo-thumb" onclick="showJobPhoto(${i})"><img src="${esc(u)}" alt="Job photo" loading="lazy" style="width:100%;height:100%;object-fit:cover"></div>`).join('')}</div>`:'<p class="jobs-hint">No photos. Add them from Edit Work Order.</p>'}
+    </div>
+    ${st==='trash'?`<button class="job-btn big red" style="width:100%" onclick="deleteJobForever('${id}')">Delete Forever</button>`:`<button class="job-btn big red" style="width:100%" onclick="trashJob('${id}')">🗑 Move to Trash</button>`}`;
+  c._photos=photos;
+}
+function showJobPhoto(i){
+  document.getElementById('img-modal-src').src=document.getElementById('job-page')._photos[i]||'';
+  document.getElementById('img-modal').classList.add('open');
+}
+async function editJobWO(id){await loadWO(id);window.scrollTo(0,0);}
+async function jobNewInvoice(id){
+  const wo=allWOs.find(w=>w.id===id);if(!wo)return;
+  const have=jobDocs(wo).filter(d=>!isEst(d));
+  if(have.length&&!confirm('This job already has '+have.map(d=>d.inv_num).join(', ')+'. Make another invoice?'))return;
+  if(await loadWO(id))await convertWOtoInvoice(true);
+}
+async function jobNewEstimate(id){if(await loadWO(id))estimateFromWO();}
+
+// ---- Attach / take off paperwork ----
+function openAttach(){document.getElementById('attach-search').value='';renderAttach();document.getElementById('attach-modal').classList.add('open');}
+function closeAttach(){document.getElementById('attach-modal').classList.remove('open');}
+function renderAttach(){
+  const q=document.getElementById('attach-search').value.toLowerCase().trim();
+  const list=allDocs.filter(d=>{const j=jobForDoc(d);return !(j&&j.id===openJobId)&&(!q||[d.client_name,d.inv_num,d.job_num,d.po_num,d.client_addr].join(' ').toLowerCase().includes(q));}).slice(0,40);
+  document.getElementById('attach-list').innerHTML=list.length?list.map(d=>{const j=jobForDoc(d);return `<div class="job-doc" style="cursor:pointer" onclick="attachDoc('${jsArg(d.id)}')"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(d.inv_num)} — ${esc(d.client_name||'No client')}</div><div class="job-meta">${isEst(d)?'Estimate':'Invoice'} · ${esc(d.inv_date||'')}${j?' · now on '+esc(j.wo_num):''}</div></div><b>${money(d.total)}</b></div>`;}).join(''):'<p class="jobs-hint">Nothing found.</p>';
+}
+async function setDocLink(docId,val){
+  try{await putSetting('job_link_'+docId,val);jobLinks[docId]=val;return true;}
+  catch(e){toast('Could not update: '+e.message);return false;}
+}
+async function attachDoc(docId){
+  const d=allDocs.find(x=>x.id===docId),j=d&&jobForDoc(d);
+  if(j&&j.id!==openJobId&&!confirm(d.inv_num+' is on '+j.wo_num+' ('+jobName(j)+'). Move it to this job?'))return;
+  if(await setDocLink(docId,openJobId)){closeAttach();renderJobPage();toast('Attached to this job ✅');}
+}
+async function detachDoc(docId){
+  const d=allDocs.find(x=>x.id===docId);if(!d)return;
+  if(!confirm('Take '+d.inv_num+' off this job? It stays in your Saved list.'))return;
+  if(await setDocLink(docId,'none')){renderJobPage();toast('Taken off this job');}
+}
+
+// ---- Finish / reopen / trash ----
+async function putJobStatus(id,status){
+  const rows=await must(sb.from('work_orders').update({wo_status:status}).eq('id',id).select('id,wo_status'));
+  if(!rows||!rows.length)throw new Error('Job not found in the cloud');
+  const wo=allWOs.find(w=>w.id===id);if(wo)wo.wo_status=status;
+  if(currentWOId===id&&!status.startsWith('deleted')){
+    document.getElementById('wo-status-field').value=status;
+    if(woBase)woBase.wo_status=status;
+    woLastSnap=JSON.stringify(woSnap());
+  }
+}
+function redrawJobs(){renderJobs();if(openJobId)renderJobPage();renderStrips();}
+async function jobAction(id,fn){
+  setSyncStatus('syncing');
+  try{
+    if(currentWOId===id&&!(await flushWO()))throw new Error('your latest changes have not uploaded yet. Try again when you have signal.');
+    await fn();setSyncStatus('ok');redrawJobs();return true;
+  }catch(e){setSyncStatus('error');console.error(e);alert('Nothing was changed: '+e.message);return false;}
+}
+async function finishJob(id){
+  if(currentDocId)await flushDoc();
+  setSyncStatus('syncing');
+  try{await loadJobs();setSyncStatus('ok');}catch(e){setSyncStatus('error');alert('Could not reach the cloud. Try Finish Job again when you have signal.');return;}
+  const wo=allWOs.find(w=>w.id===id);if(!wo)return;
+  const inv=jobDocs(wo).filter(d=>!isEst(d)),owe=inv.filter(d=>docDue(d)>0);
+  let msg='Finish this job for '+jobName(wo)+'?\n\nEverything is kept. It moves to your Finished list.';
+  if(!inv.length)msg='⚠️ There is no invoice on this job for '+jobName(wo)+'.\n\nFinish it anyway? Everything is kept.';
+  else if(owe.length)msg='⚠️ Not paid yet: '+owe.map(d=>d.inv_num+' owes '+money(docDue(d))).join(', ')+'.\n\nFinish this job anyway? Everything is kept.';
+  if(!confirm(msg))return;
+  if(await jobAction(id,()=>putJobStatus(id,'closed'))){if(openJobId)showJobsList();toast('Moved to Finished ✅');}
+}
+async function reopenJob(id){
+  if(await jobAction(id,()=>putJobStatus(id,'open'))){toast('Back on your Current list');if(!openJobId)setJobsView('current');}
+}
+async function trashJob(id){
+  const wo=allWOs.find(w=>w.id===id);if(!wo)return;
+  if(!confirm('Move '+jobName(wo)+' ('+(wo.wo_num||'')+') to Trash?\n\nIt also comes off the Schedule and Calendar. You can put it back from Trash.'))return;
+  const ok=await jobAction(id,async()=>{
+    // Keep a copy of the calendar entries first, so putting the job back restores them
+    const sched=(wo.wo_num?await must(sb.from('schedules').select('*').eq('wo_num',wo.wo_num)):[]).filter(s=>!s.customer_name||!wo.requested_by||calNorm(s.customer_name)===calNorm(wo.requested_by));
+    const cal=wo.appt_date?(await must(sb.from('calendar_events').select('*').eq('event_date',wo.appt_date))).filter(ev=>/^🔧/u.test(ev.title||'')&&calIsWO(ev,wo)):[];
+    await putSetting('wo_trash_'+id,{schedules:sched,calendar:cal});
+    await putJobStatus(id,'deleted_'+(wo.wo_status||'open'));
+    if(currentWOId===id)await newWO(true);
+    try{
+      if(sched.length)await must(sb.from('schedules').delete().in('id',sched.map(s=>s.id)));
+      if(cal.length)await must(sb.from('calendar_events').delete().in('id',cal.map(s=>s.id)));
+    }catch(e){toast('In Trash, but still on the calendar: '+e.message);}
+  });
+  if(ok){if(openJobId)showJobsList();toast('Moved to Trash. You can put it back.');}
+}
+async function restoreJob(id){
+  const wo=allWOs.find(w=>w.id===id);if(!wo)return;
+  const ok=await jobAction(id,async()=>{
+    const row=await must(sb.from('settings').select('setting_value').eq('setting_key','wo_trash_'+id));
+    await putJobStatus(id,(wo.wo_status||'').replace(/^deleted_?/,'')||'open');
+    if(row&&row[0]){
+      const k=JSON.parse(row[0].setting_value);
+      if(k.schedules&&k.schedules.length)await must(sb.from('schedules').upsert(k.schedules));
+      if(k.calendar&&k.calendar.length)await must(sb.from('calendar_events').upsert(k.calendar));
+      await must(sb.from('settings').delete().eq('setting_key','wo_trash_'+id));
+    }
+  });
+  if(ok){toast('Job is back ✅');if(!openJobId)setJobsView(jobState(wo));}
+}
+async function deleteJobForever(id){
+  const wo=allWOs.find(w=>w.id===id);if(!wo||jobState(wo)!=='trash')return;
+  if(!confirm('Delete '+jobName(wo)+' ('+(wo.wo_num||'')+') FOREVER?\n\nThis cannot be undone. Its invoices and estimates stay in your Saved list.'))return;
+  const ok=await jobAction(id,async()=>{
+    await must(sb.from('work_orders').delete().eq('id',id));
+    await sb.from('settings').delete().in('setting_key',['wo_trash_'+id,'wo_extra_'+id]);
+    allWOs=allWOs.filter(w=>w.id!==id);
+  });
+  if(ok){if(openJobId)showJobsList();toast('Deleted');}
+}
+
+// ---- Calendar and Schedule open the full job ----
+function jobForEvent(ev){
+  const live=allWOs.filter(w=>jobState(w)!=='trash');
+  const m=String(ev.title||'').match(/SWO\s*#?(\d{5,})/i);
+  const day=String(ev.event_date||'').slice(0,10);
+  const swo=m?live.filter(w=>digits(w.swo_num)===m[1]):[];
+  const near=live.filter(w=>w.appt_date===day&&sameCustomer(w.requested_by,ev.customer_name));
+  return live.find(w=>calIsWO(ev,w))||swo.find(w=>w.appt_date===day)||swo[0]||(near.length===1?near[0]:null);
+}
+function jobForSchedule(s){
+  const hits=allWOs.filter(w=>jobState(w)!=='trash'&&s.wo_num&&normWO(w.wo_num)===normWO(s.wo_num));
+  return hits.find(w=>calNorm(w.requested_by)===calNorm(s.customer_name))||(hits.length===1&&(!s.customer_name||!hits[0].requested_by||sameCustomer(hits[0].requested_by,s.customer_name))?hits[0]:null);
+}
+async function openLinked(find,edit){
+  setSyncStatus('syncing');
+  try{await loadJobs();setSyncStatus('ok');}catch(e){setSyncStatus('error');if(!jobsLoaded){edit();return;}}
+  const wo=find();
+  if(wo)openJob(wo.id);else edit();
+}
+function openCalJob(id){const ev=calEvents.find(e=>e.id===id);if(ev)openLinked(()=>jobForEvent(ev),()=>editEvent(id));}
+function openSchedJob(id){const s=scheduleEntries.find(e=>e.id===id);if(s)openLinked(()=>jobForSchedule(s),()=>editScheduleEntry(id));}
+
+// ============================================================
+// AUTO-SAVE
+// Every change is kept on this phone right away, then sent to the cloud a few
+// seconds later. Only the fields that changed are sent.
+// ============================================================
+const IDLE_MS=2500,CAL_IDLE_MS=20000;
+let woBase=null,woSession=0,woKey='wo:new:'+Date.now(),woLastSnap='',woChangedAt=0,woLoading=false;
+let docBase=null,docSession=0,docKey='doc:new:'+Date.now(),docJobId=null,docLastSnap='',docChangedAt=0,docLoading=false;
+let saveRetryAt=0,saveErr={wo:'',doc:''};
+let quietSync=false;
+
+const _locks={};
+function withLock(name,fn){const p=(_locks[name]||Promise.resolve()).then(fn);_locks[name]=p.catch(()=>{});return p;}
+const same=(a,b)=>JSON.stringify(a==null?'':a)===JSON.stringify(b==null?'':b);
+function diffKeys(now,base){const o={};Object.keys(now).forEach(k=>{if(!base||!same(now[k],base[k]))o[k]=now[k];});return o;}
+const stripIds=arr=>(arr||[]).map(({id,...r})=>r);
+
+function getDrafts(){return ld('kpc_drafts',{})||{};}
+function putDraft(key,val){
+  const d=getDrafts();
+  if(val)d[key]=val;else if(key in d)delete d[key];else return true;
+  try{localStorage.setItem('kpc_drafts',JSON.stringify(d));return true;}
+  catch(e){console.error('Phone storage full:',e);return false;}
+}
+
+// Update or insert, leaving out any field the cloud table does not have
+async function saveRow(table,data,id){
+  data={...data};const dropped={};
+  for(let i=0;i<10;i++){
+    if(id&&!Object.keys(data).length)return{row:{id},dropped};
+    const r=id?await sb.from(table).update(data).eq('id',id).select():await sb.from(table).insert(data).select();
+    if(!r.error)return{row:r.data&&r.data[0],dropped};
+    const m=(r.error.message||'').match(/Could not find the '([^']+)' column/);
+    if(m&&m[1] in data){dropped[m[1]]=data[m[1]];delete data[m[1]];continue;}
+    throw new Error(r.error.message||'Save failed');
+  }
+  throw new Error('Save failed');
+}
+
+async function numberUsed(table,col,num){const r=await must(sb.from(table).select('id').eq(col,num).limit(1));return !!(r&&r.length);}
+
+// ---- Work order ----
+const WO_FIELDS={
+  wo_num:'wo-num',wo_date:'wo-date',priority:'wo-priority',wo_status:'wo-status-field',swo_num:'wo-swo-num',service_fee:'wo-service-fee',
+  appt_date:'wo-appt-date',appt_time:'wo-appt-time',requested_by:'wo-requested-by',department:'wo-department',
+  requester_phone:'wo-req-phone',requester_email:'wo-req-email',building:'wo-building',room:'wo-room',floor:'wo-floor',address:'wo-address',
+  equipment_name:'wo-equip-name',asset_tag:'wo-asset-tag',serial_num:'wo-serial',make:'wo-make',model:'wo-model',equipment_location:'wo-equip-loc',
+  problem_description:'wo-problem',assigned_to:'wo-assigned',start_date:'wo-start-date',end_date:'wo-end-date',labor_hrs:'wo-labor-hrs',
+  work_description:'wo-work-desc',status:'wo-status',incomplete_reason:'wo-incomplete-reason',tech_sig_date:'wo-tech-sig-date',
+  supervisor:'wo-supervisor',supervisor_sig_date:'wo-sup-sig-date'
+};
+const CAL_FIELDS=['requested_by','swo_num','appt_date','appt_time','assigned_to','address','requester_phone','problem_description','wo_date','wo_num'];
+const cloudPhotos=()=>woPhotos.filter(p=>p.url&&p.url.startsWith('http')).map(p=>({url:p.url,path:p.path}));
+function woSnap(){
+  const f=getWOForm();
+  f.wo_num=document.getElementById('wo-num').value;
+  delete f.converted_to_invoice;
+  f.parts=stripIds(woItems);
+  f.wo_photos=cloudPhotos();
+  f.checklist={...woChecklist};
+  f.quick_notes=quickNotes.map(n=>({...n}));
+  ['tech_signature','supervisor_signature'].forEach(k=>{f[k]=f[k]||'';if(f[k].length>400000)f[k]='';});
+  return f;
+}
+const woHasWork=f=>!!(f.requested_by||f.requester_phone||f.address||f.department||f.swo_num||f.problem_description||f.work_description||f.equipment_name||f.make||f.model||f.serial_num||f.appt_date||f.parts.some(p=>p.desc)||f.quick_notes.length||f.tech_signature||f.supervisor_signature);
+const woCanCreate=f=>!!(f.requested_by.trim().length>=2&&(f.requester_phone||f.address||f.department||f.swo_num||f.problem_description));
+function woDirty(f){f=f||woSnap();return currentWOId?Object.keys(diffKeys(f,woBase)).length>0:woHasWork(f);}
+function saveWODraft(f){
+  f=f||woSnap();
+  if(!woDirty(f))return putDraft(woKey,null);
+  return putDraft(woKey,{kind:'wo',id:currentWOId,num:f.wo_num,name:f.requested_by,at:Date.now(),data:currentWOId?diffKeys(f,woBase):f});
+}
+function applyWOFields(v){
+  Object.entries(WO_FIELDS).forEach(([k,id])=>{if(!(k in v))return;const el=document.getElementById(id);if(!el)return;
+    const val=v[k]==null?'':String(v[k]);
+    // Keep a technician who is no longer on the list instead of blanking them
+    if(k==='assigned_to'&&val&&el.options&&![...el.options].some(o=>o.value===val))el.add(new Option(val,val));
+    el.value=k==='service_fee'&&!v[k]?'':val;});
+  if('parts' in v)woItems=(v.parts||[]).map(p=>({...p,id:Date.now()+Math.random()}));
+  if('tech_signature' in v)techSigData=v.tech_signature||'';
+  if('supervisor_signature' in v)supSigData=v.supervisor_signature||'';
+  if('wo_photos' in v)woPhotos=(v.wo_photos||[]).map(p=>typeof p==='string'?{url:p,path:'',localSrc:p,uploading:false}:{url:p.url||'',path:p.path||'',localSrc:p.url||'',uploading:false}).filter(p=>p.url);
+  if('checklist' in v)loadChecklist({chk1:false,chk2:false,chk3:false,chk4:false,chk5:false,chk6:false,chk7:false,...(v.checklist||{})});
+  if('quick_notes' in v)quickNotes=Array.isArray(v.quick_notes)?v.quick_notes.map(n=>({...n})):[];
+  [['tech',techSigData],['sup',supSigData]].forEach(([t,d])=>{
+    const p=document.getElementById(t+'-sig-preview');
+    if(d)p.src=d;p.style.display=d?'block':'none';
+    document.getElementById(t+'-sig-placeholder').style.display=d?'none':'flex';
+  });
+  renderQuickNotes();renderWOItems();renderWOPhotos();
+}
+function woRebase(){woBase=woSnap();woLastSnap=JSON.stringify(woBase);saveErr.wo='';}
+
+// Call only while holding the 'wo' lock
+async function woPushNow(manual,force){
+  const session=woSession,id=currentWOId,key=woKey;
+  const f=woSnap();
+  const change=id?diffKeys(f,woBase):f;
+  if(id&&!manual&&!Object.keys(change).length)return true;
+  if(!id&&!manual&&!force&&!woCanCreate(f))return false;
+  if(!f.wo_num||(!id&&await numberUsed('work_orders','wo_num',f.wo_num))){
+    const was=f.wo_num;f.wo_num=await getNextWONumber();
+    if(!f.wo_num)throw new Error('No connection');
+    if(id)change.wo_num=f.wo_num;
+    if(session===woSession)document.getElementById('wo-num').value=f.wo_num;
+    if(was)toast(was+' was already used, so this one is '+f.wo_num);
+  }
+  let prev=null;
+  if(id){
+    const before=await must(sb.from('work_orders').select('*').eq('id',id).limit(1));
+    prev=before&&before[0];
+    if(!prev)throw new Error('This job was deleted from the cloud. Tap New Work Order to start over.');
+  }
+  const{row,dropped}=await saveRow('work_orders',id?change:{...f,converted_to_invoice:false},id);
+  if(!row)throw new Error('The cloud did not keep the change');
+  if('checklist' in dropped||'quick_notes' in dropped)await putSetting('wo_extra_'+row.id,{checklist:f.checklist,quick_notes:f.quick_notes});
+  const other=Object.keys(dropped).filter(k=>k!=='checklist'&&k!=='quick_notes'&&dropped[k]&&String(dropped[k]).length);
+  if(other.length)console.warn('Cloud table has no column for:',other);
+  if(!prev||CAL_FIELDS.some(k=>k in change)){
+    const p=ld('kpc_pending_cal',{});
+    if(!(row.id in p)){const slim=prev?Object.fromEntries(CAL_FIELDS.map(k=>[k,prev[k]])):null;p[row.id]={prev:slim};sv('kpc_pending_cal',p);}
+  }
+  putDraft(key,null);
+  if(session===woSession){
+    currentWOId=row.id;woKey='wo:'+row.id;woBase=f;saveErr.wo='';
+    saveWODraft();
+  }
+  const cached=allWOs.find(w=>w.id===row.id);if(cached)Object.assign(cached,change);
+  return true;
+}
+function woPush(force){return withLock('wo',()=>woPushNow(false,force));}
+
+// Put finished edits on the Calendar and Schedule (never half-typed ones)
+async function calSyncNow(id,manual){
+  const p=ld('kpc_pending_cal',{});if(!(id in p)&&!manual)return;
+  const had=p[id];
+  const rows=await must(sb.from('work_orders').select('*').eq('id',id).limit(1));
+  const wo=rows&&rows[0];
+  if(wo&&jobState(wo)!=='trash'){
+    const prev=had?had.prev:wo;
+    quietSync=!manual;
+    try{
+      if(wo.appt_date)await addWOToCalendar(wo,prev);
+      if(wo.appt_date)await addWOToSchedule(wo,prev);
+      else if(wo.wo_date)await addWOToSchedule({...wo,appt_date:wo.wo_date},prev);
+    }finally{quietSync=false;}
+  }
+  const q=ld('kpc_pending_cal',{});delete q[id];sv('kpc_pending_cal',q);
+}
+function flushCal(){
+  return withLock('wo',async()=>{for(const id of Object.keys(ld('kpc_pending_cal',{})))await calSyncNow(id);}).catch(e=>console.warn('Calendar will sync later:',e.message));
+}
+
+// Save what is in the form before leaving it. True when nothing is left unsaved.
+async function flushWO(){
+  const f=woSnap();saveWODraft(f);
+  const wait=_locks.wo;
+  if(woDirty(f)||woLoading){
+    try{await Promise.race([withLock('wo',()=>woPushNow(false,false)),new Promise((_,no)=>setTimeout(()=>no(new Error('slow connection')),8000))]);}
+    catch(e){saveErr.wo=e.message;}
+  }else if(wait)await Promise.race([wait,new Promise(r=>setTimeout(r,8000))]);
+  flushCal();
+  return !woDirty();
+}
+function startWOSession(id){woSession++;currentWOId=id||null;woKey=id?'wo:'+id:'wo:new:'+Date.now()+Math.floor(Math.random()*1000);woChangedAt=0;saveErr.wo='';}
+
+function saveWO(){
+  return withLock('wo',async()=>{
+    setSyncStatus('syncing');
+    const errB=document.getElementById('wo-error-banner');
+    try{
+      await woPushNow(true);
+      await calSyncNow(currentWOId,true);
+      setSyncStatus('ok');if(errB)errB.style.display='none';
+      toast('Work order saved & synced! ☁');renderStrips();return true;
+    }catch(e){
+      setSyncStatus('error');saveErr.wo=e.message;const kept=saveWODraft();
+      if(errB){errB.style.display='block';errB.textContent='❌ Not in the cloud yet: '+e.message+(kept?' Your work is kept on this phone.':'');}
+      toast('Save failed: '+e.message);console.error('saveWO error:',e);renderStrips();return false;
+    }
+  });
+}
+
+async function newWO(silent){
+  if(!silent&&!(await flushWO()))toast('Your last work order is kept on this phone');
+  if(silent)await flushWO();
+  woLoading=true;
+  startWOSession(null);
+  const session=woSession;
+  const blank={};Object.keys(WO_FIELDS).forEach(k=>blank[k]='');
+  applyWOFields({...blank,priority:'Low',wo_status:'open',status:'incomplete',wo_date:new Date().toISOString().split('T')[0],parts:[],tech_signature:'',supervisor_signature:'',wo_photos:[],checklist:{},quick_notes:[]});
+  const eb=document.getElementById('wo-error-banner');if(eb)eb.style.display='none';
+  woRebase();woLoading=false;
+  refreshPhoneLinks();refreshAddrLinks();
+  const n=await getNextWONumber();
+  if(session!==woSession)return;
+  if(!document.getElementById('wo-num').value)document.getElementById('wo-num').value=n;
+  renderStrips();
+  if(!silent)toast('New work order — '+n);
+}
+
+async function loadWO(id){
+  if(currentWOId!==id||woDirty())await flushWO();
+  let wo=allWOs.find(w=>w.id===id);
+  setSyncStatus('syncing');
+  try{
+    const rows=await must(sb.from('work_orders').select('*').eq('id',id).limit(1));
+    if(!rows.length){setSyncStatus('ok');toast('This job is no longer in the cloud');return false;}
+    wo=rows[0];
+    const i=allWOs.findIndex(w=>w.id===id);if(i>=0)allWOs[i]=wo;else allWOs.unshift(wo);
+    if(!('checklist' in wo)||!('quick_notes' in wo)){
+      const ex=await must(sb.from('settings').select('setting_value').eq('setting_key','wo_extra_'+id));
+      if(ex&&ex[0])wo=Object.assign(wo,{...JSON.parse(ex[0].setting_value),...wo});
+    }
+    setSyncStatus('ok');
+  }catch(e){setSyncStatus('error');if(!wo){toast('Could not open: '+e.message);return false;}}
+  woLoading=true;
+  startWOSession(id);
+  const session=woSession;
+  const all={checklist:{},quick_notes:[],parts:[],wo_photos:[],tech_signature:'',supervisor_signature:''};
+  Object.keys(WO_FIELDS).forEach(k=>all[k]='');
+  const vals={...all};Object.keys(all).forEach(k=>{if(wo[k]!=null)vals[k]=wo[k];});
+  if(!vals.wo_status)vals.wo_status='open';if(!vals.status)vals.status='incomplete';
+  applyWOFields(vals);
+  woRebase();
+  // Changes from last time that never reached the cloud
+  const d=getDrafts()['wo:'+id];
+  if(d&&d.data){applyWOFields(d.data);toast('Your unsaved changes were put back');}
+  else toast('Work order loaded');
+  woLoading=false;
+  const eb=document.getElementById('wo-error-banner');if(eb)eb.style.display='none';
+  showTab('workorder');
+  setTimeout(()=>{refreshPhoneLinks();refreshAddrLinks();},100);
+  renderStrips();
+  // No photos on the record: look for them in photo storage by WO number
+  if(!woPhotos.length&&wo.wo_num){
+    try{
+      const{data:files}=await sb.storage.from('wo-photos').list('wo-photos/'+wo.wo_num,{limit:50});
+      const found=(files||[]).filter(x=>x.name&&!x.name.startsWith('.')).map(x=>{
+        const path='wo-photos/'+wo.wo_num+'/'+x.name,url=sb.storage.from('wo-photos').getPublicUrl(path).data.publicUrl;
+        return{url,path,localSrc:url,uploading:false};
+      });
+      if(found.length&&session===woSession&&!woPhotos.length){woPhotos=found;renderWOPhotos();toast('📷 '+found.length+' photo'+(found.length>1?'s':'')+' recovered!');}
+    }catch(e){console.error('Photo recovery error:',e);}
+  }
+  return true;
+}
+
+// ---- Invoice / estimate ----
+const DOC_FIELDS={inv_num:'inv-num',job_num:'job-num',po_num:'po-num',inv_date:'inv-date',due_date:'due-date',client_name:'client-name',client_email:'client-email',client_addr:'client-addr',client_phone:'client-phone',tax_rate:'tax-rate',notes:'notes',technician:'tech-name'};
+function docSnap(){
+  const f=getForm();
+  f.inv_num=document.getElementById('inv-num').value;
+  f.items=stripIds(items);
+  return f;
+}
+const docHasWork=f=>!!(f.client_name||f.client_phone||f.client_addr||f.items.some(i=>i.desc&&i.desc.trim()));
+const docCanCreate=f=>!!(f.client_name.trim().length>=2&&f.items.some(i=>i.desc&&(i.qty||0)*(i.price||0)>0));
+function docDiff(f){const d=diffKeys(f,docBase);['biz_name','biz_addr','biz_phone','biz_email'].forEach(k=>delete d[k]);return d;}
+function docDirty(f){f=f||docSnap();return currentDocId?Object.keys(docDiff(f)).length>0:docHasWork(f);}
+// A new number or switching invoice/estimate waits for Save & Sync, so a stray tap can't do it
+const docNeedsTap=f=>!!(currentDocId&&docBase&&(f.inv_num!==docBase.inv_num||f.doc_type!==docBase.doc_type));
+function saveDocDraft(f){
+  f=f||docSnap();
+  if(!docDirty(f))return putDraft(docKey,null);
+  return putDraft(docKey,{kind:'doc',id:currentDocId,num:f.inv_num,name:f.client_name,type:f.doc_type,at:Date.now(),jobId:docJobId,fee:document.getElementById('inv-svc-fee').value,data:currentDocId?docDiff(f):f});
+}
+function setInvFee(v){const el=document.getElementById('inv-svc-fee');el.value=parseFloat(v)||0;el.dataset.locked='1';}
+function applyDocFields(v){
+  if('doc_type' in v)setDocType(v.doc_type||'invoice');
+  Object.entries(DOC_FIELDS).forEach(([k,id])=>{if(!(k in v))return;const el=document.getElementById(id);if(!el)return;
+    const val=v[k]==null?'':String(v[k]);
+    if(k==='technician'&&val&&el.options&&![...el.options].some(o=>o.value===val))el.add(new Option(val,val));
+    el.value=k==='tax_rate'?(v[k]||0):val;});
+  if('items' in v)items=(v.items||[]).map(it=>({...it,id:Date.now()+Math.random()}));
+  renderItems();
+  if('payment_status' in v)setPayStatus(v.payment_status||'unpaid');
+  if('payment_method' in v){payMethod='';if(v.payment_method)setPayMethod(v.payment_method);
+    else{document.querySelectorAll('.pay-method-btn').forEach(b=>b.classList.remove('active'));document.getElementById('check-num-field').style.display='none';}}
+  [['amount_paid','amount-paid'],['balance_due','balance-due'],['check_num','check-num']].forEach(([k,id])=>{if(k in v)document.getElementById(id).value=v[k]||'';});
+  updatePhoneLink(document.getElementById('client-phone').value);
+}
+function docRebase(){docBase=docSnap();docLastSnap=JSON.stringify(docBase);saveErr.doc='';}
+function startDocSession(id,jobId){docSession++;currentDocId=id||null;docJobId=jobId||null;docBase=null;docKey=id?'doc:'+id:'doc:new:'+Date.now()+Math.floor(Math.random()*1000);docChangedAt=0;docLastSnap='';saveErr.doc='';}
+
+// Call only while holding the 'doc' lock
+async function docPushNow(manual,extra){
+  const session=docSession,key=docKey,job=docJobId;
+  let id=currentDocId;
+  const f=docSnap();
+  if(manual&&id&&docBase&&f.inv_num!==docBase.inv_num)id=null; // new number = new document
+  if(!manual&&docNeedsTap(f))return false;
+  if(!id&&!manual&&!docCanCreate(f))return false;
+  if(!f.inv_num||(!id&&await numberUsed('docs','inv_num',f.inv_num))){
+    const was=f.inv_num;f.inv_num=await getNextNumber(f.doc_type);
+    if(!f.inv_num)throw new Error('No connection');
+    if(session===docSession)document.getElementById('inv-num').value=f.inv_num;
+    if(was)toast(was+' was already used, so this one is '+f.inv_num);
+  }
+  let change=id?(manual?diffKeys(f,docBase):docDiff(f)):f;
+  if(extra)change={...change,...extra};
+  if(id&&!Object.keys(change).length)return true;
+  let res=await saveRow('docs',change,id);
+  if(id&&!res.row){
+    if(!manual)throw new Error('This document was deleted from the cloud. Tap Save & Sync to save it again.');
+    id=null;res=await saveRow('docs',{...f,...(extra||{})},null);
+  }
+  const row=res.row;if(!row)throw new Error('The cloud did not keep the change');
+  const lost=Object.keys(res.dropped).filter(k=>res.dropped[k]);
+  if(!id&&job){try{await putSetting('job_link_'+row.id,job);jobLinks[row.id]=job;}catch(e){console.warn('Job link not saved',e);}}
+  putDraft(key,null);
+  if(session===docSession){
+    currentDocId=row.id;docKey='doc:'+row.id;docBase=f;saveErr.doc='';
+    if(/SWO-?\d{5,}/i.test(f.po_num))setInvFee(getServiceFeeFromPO());
+    saveDocDraft();
+  }
+  const cached=allDocs.find(d=>d.id===row.id);
+  if(cached)Object.assign(cached,change);else if(row.created_at)allDocs.unshift(row);
+  return{ok:true,lost};
+}
+async function flushDoc(){
+  const f=docSnap();saveDocDraft(f);
+  if(docDirty(f)&&!docNeedsTap(f)){
+    try{await Promise.race([withLock('doc',()=>docPushNow(false)),new Promise((_,no)=>setTimeout(()=>no(new Error('slow connection')),8000))]);}
+    catch(e){saveErr.doc=e.message;}
+  }else if(_locks.doc)await Promise.race([_locks.doc,new Promise(r=>setTimeout(r,8000))]);
+  return !docDirty();
+}
+function saveDoc(){
+  return withLock('doc',async()=>{
+    setSyncStatus('syncing');
+    try{
+      const r=await docPushNow(true);
+      setSyncStatus('ok');
+      const lost=r&&r.lost||[];
+      showSaveBanner(true,(docType==='estimate'?'Estimate':'Invoice')+' saved & synced! ☁'+(lost.length?' (not stored: '+lost.join(', ')+')':''));
+      renderStrips();return true;
+    }catch(e){
+      setSyncStatus('error');saveErr.doc=e.message;const kept=saveDocDraft();
+      showSaveBanner(false,'Not in the cloud yet: '+e.message+(kept?' Your work is kept on this phone.':''));
+      console.error('saveDoc error:',e);renderStrips();return false;
+    }
+  });
+}
+async function loadDoc(id){
+  await flushDoc();
+  let doc=allDocs.find(d=>d.id===id);
+  try{const rows=await must(sb.from('docs').select('*').eq('id',id).limit(1));if(rows[0]){if(doc)Object.assign(doc,rows[0]);else{doc=rows[0];allDocs.unshift(doc);}}}catch(e){setSyncStatus('error');}
+  if(!doc){toast('Could not open it. Check your connection.');return;}
+  docLoading=true;
+  const job=jobForDoc(doc);
+  startDocSession(id,job&&job.id);
+  const b=getBiz();
+  document.getElementById('biz-name').value=doc.biz_name||b.name;
+  document.getElementById('biz-addr').value=doc.biz_addr||b.addr;
+  document.getElementById('biz-phone').value=doc.biz_phone||b.phone;
+  document.getElementById('biz-email').value=doc.biz_email||b.email;
+  // The warranty service fee is not stored by itself, so work it out from the saved total.
+  // Otherwise opening an old warranty invoice could change what it says is owed.
+  const its=doc.items||[],sub=its.reduce((s,i)=>s+(i.qty*(i.price||0)),0),full=sub+taxableSub(its)*((parseFloat(doc.tax_rate)||0)/100);
+  const gap=doc.total==null?0:Math.round((full-doc.total)*100)/100;
+  const isFee=i=>/service (call )?fee/i.test(i.desc||''),onlyFee=its.length>0&&its.every(isFee);
+  setInvFee(gap>0?gap:onlyFee?((job&&job.service_fee)||its[0].price):0);
+  if(!/SWO-?\d{5,}/i.test(doc.po_num||''))delete document.getElementById('inv-svc-fee').dataset.locked;
+  const v={doc_type:'invoice',items:[],payment_status:doc.paid?'paid':'unpaid',payment_method:'',amount_paid:'',balance_due:'',check_num:''};
+  Object.keys(DOC_FIELDS).forEach(k=>v[k]='');
+  Object.keys(v).forEach(k=>{if(doc[k]!=null)v[k]=doc[k];});
+  applyDocFields(v);
+  docRebase();
+  const d=getDrafts()['doc:'+id];
+  if(d&&d.data){applyDocFields(d.data);toast('Your unsaved changes were put back');}
+  else toast('Loaded — editing existing record');
+  docLoading=false;
+  showTab('doc');
+  if((doc.doc_type||'invoice')==='estimate')loadEstPhotos(doc.inv_num);else{estPhotos=[];renderEstPhotos();}
+  setTimeout(()=>{refreshPhoneLinks();refreshAddrLinks();},100);
+  renderStrips();
+}
+
+// ---- The auto-save clock ----
+function autoTick(){
+  const now=Date.now(),online=navigator.onLine!==false;
+  try{
+    if(!woLoading){
+      const f=woSnap(),s=JSON.stringify(f);
+      if(s!==woLastSnap){woLastSnap=s;woChangedAt=now;saveWODraft(f);}
+      const settled=now-woChangedAt>IDLE_MS;
+      if(settled&&online&&now>saveRetryAt&&woDirty(f)&&(currentWOId||woCanCreate(f))&&!autoTick.wo){
+        autoTick.wo=true;setSyncStatus('syncing');
+        woPush().then(()=>setSyncStatus('ok')).catch(e=>{saveErr.wo=e.message;saveRetryAt=Date.now()+15000;setSyncStatus('error');}).finally(()=>{autoTick.wo=false;renderStrips();});
+      }
+      if(online&&now>saveRetryAt&&now-woChangedAt>CAL_IDLE_MS&&!autoTick.cal&&Object.keys(ld('kpc_pending_cal',{})).length){
+        autoTick.cal=true;flushCal().finally(()=>{autoTick.cal=false;});
+      }
+    }
+    if(!docLoading&&document.getElementById('tab-doc').style.display!=='none'){
+      const f=docSnap(),s=JSON.stringify(f);
+      if(s!==docLastSnap){docLastSnap=s;docChangedAt=now;saveDocDraft(f);}
+      if(now-docChangedAt>IDLE_MS&&online&&now>saveRetryAt&&docDirty(f)&&!docNeedsTap(f)&&(currentDocId||docCanCreate(f))&&!autoTick.doc){
+        autoTick.doc=true;setSyncStatus('syncing');
+        withLock('doc',()=>docPushNow(false)).then(()=>setSyncStatus('ok')).catch(e=>{saveErr.doc=e.message;saveRetryAt=Date.now()+15000;setSyncStatus('error');}).finally(()=>{autoTick.doc=false;renderStrips();});
+      }
+    }
+    renderStrips();
+  }catch(e){console.error('Auto-save error:',e);}
+}
+function saveOnExit(){
+  try{
+    if(!woLoading&&woDirty()){saveWODraft();if(currentWOId||woCanCreate(woSnap()))woPush().catch(()=>{});}
+    if(!docLoading&&docDirty()){const f=docSnap();saveDocDraft(f);if(!docNeedsTap(f)&&(currentDocId||docCanCreate(f)))withLock('doc',()=>docPushNow(false)).catch(()=>{});}
+    flushCal();
+  }catch(e){console.error(e);}
+}
+
+// ---- "Part of job" and save status lines, and the left-over work banner ----
+function stripHTML(dirty,canGo,needsTap,err,wo,where){
+  let t,c='#166534',bg='#f0fdf4';
+  if(!dirty)t=(where==='wo'?currentWOId:currentDocId)?'☁ All changes saved':'Saves by itself as you type';
+  else if(needsTap){t='📱 Kept on this phone. Tap Save & Sync to use the new number or type.';c='#92400e';bg='#fffbeb';}
+  else if(err||navigator.onLine===false){t='📱 Kept on this phone. It will upload when it can.'+(err&&navigator.onLine!==false?' ('+esc(err)+')':'');c='#92400e';bg='#fffbeb';}
+  else if(!canGo){t='📱 Kept on this phone. '+(where==='wo'?'Add the customer name and a phone, address or problem to save it to the cloud.':'Add a client and a priced line to save it to the cloud.');c='#92400e';bg='#fffbeb';}
+  else{t='Saving...';c='#475569';bg='#f1f5f9';}
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:${bg};color:${c};border-radius:8px;padding:8px 11px;margin-bottom:10px;font-size:12px;font-weight:600"><span>${t}</span>${wo?`<button class="job-btn" style="flex:0 0 auto" onclick="openJob('${jsArg(wo.id)}')">📂 Open Full Job</button>`:''}</div>`;
+}
+const _html={};
+function setHTML(id,h){if(_html[id]!==h){_html[id]=h;document.getElementById(id).innerHTML=h;}}
+function renderStrips(){
+  const w=woSnap(),wd=woDirty(w);
+  setHTML('wo-strip',stripHTML(wd,!!currentWOId||woCanCreate(w),false,saveErr.wo,currentWOId?{id:currentWOId}:null,'wo'));
+  if(!docLoading){
+    const f=docSnap(),dd=docDirty(f);
+    setHTML('doc-strip',stripHTML(dd,!!currentDocId||docCanCreate(f),docNeedsTap(f),saveErr.doc,docJobId?{id:docJobId}:null,'doc'));
+  }
+  const drafts=getDrafts(),keys=Object.keys(drafts).filter(k=>k!==woKey&&k!==docKey);
+  setHTML('draft-banner',keys.map(k=>{const d=drafts[k];const what=d.kind==='wo'?'Work order':d.type==='estimate'?'Estimate':d.id?'Invoice change':'Invoice';
+    return `<div class="draft-row"><span>📝 <b>Not finished:</b> ${what} ${esc(d.num||'')}${d.name?' – '+esc(d.name):''}</span><span style="display:flex;gap:6px;flex-shrink:0"><button class="job-btn" onclick="openDraft('${jsArg2(k)}')">Open</button><button class="job-btn red" onclick="dropDraft('${jsArg2(k)}')">✕</button></span></div>`;}).join(''));
+}
+const jsArg2=s=>String(s).replace(/[^\w:-]/g,'');
+function dropDraft(k){
+  const d=getDrafts()[k];if(!d)return;
+  if(!confirm('Throw away the unsaved '+(d.kind==='wo'?'work order':'document')+' '+(d.num||'')+(d.name?' for '+d.name:'')+'?'+(d.id?'\n\nThe copy already in the cloud stays as it is.':'')))return;
+  putDraft(k,null);renderStrips();
+}
+async function openDraft(k){
+  const d=getDrafts()[k];if(!d)return;
+  if(d.kind==='wo'){
+    if(d.id){await loadWO(d.id);return;}
+    await flushWO();woLoading=true;startWOSession(null);
+    applyWOFields({...d.data});woKey=k;woBase=null;woLastSnap='';woLoading=false;
+    showTab('workorder');
+  }else{
+    if(d.id){await loadDoc(d.id);return;}
+    await flushDoc();docLoading=true;startDocSession(null,d.jobId);docKey=k;
+    setInvFee(d.fee);applyDocFields(d.data);docLoading=false;
+    showTab('doc');
+  }
+  renderStrips();toast('Picked up where you left off');
+}
+
+// ---- Backup ----
+async function downloadBackup(){
+  setSyncStatus('syncing');toast('Building your backup...');
+  try{
+    const out={app:'KPC Plumbing',made:new Date().toISOString(),tables:{}};
+    for(const t of['work_orders','docs','customers','schedules','calendar_events','time_entries','price_guide','settings']){
+      let rows=[],from=0;
+      for(;;){const part=await must(sb.from(t).select('*').order('id').range(from,from+999));rows=rows.concat(part);if(part.length<1000)break;from+=1000;}
+      if(t==='settings')rows=rows.filter(r=>r.setting_key!=='app_pin');
+      out.tables[t]=rows;
+    }
+    const name='KPC-Backup-'+new Date().toISOString().split('T')[0]+'.json';
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download=name;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    setSyncStatus('ok');
+    document.getElementById('backup-status').textContent='✅ Backup made: '+out.tables.work_orders.length+' jobs, '+out.tables.docs.length+' invoices and estimates, '+out.tables.customers.length+' customers. Look for '+name+' in your Downloads.';
+  }catch(e){setSyncStatus('error');document.getElementById('backup-status').textContent='❌ Backup did not finish: '+e.message;}
+}
+
+window.addEventListener('load',()=>{
+  woRebase();
+  setInterval(autoTick,1500);
+  let t;document.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{if(!woLoading)saveWODraft();if(!docLoading)saveDocDraft();},300);},true);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveOnExit();});
+  window.addEventListener('pagehide',saveOnExit);
+  window.addEventListener('online',()=>{saveRetryAt=0;});
+  flushCal();
+  loadJobs().then(renderStrips).catch(()=>{});
+});
 </script>
 </body>
 </html>
