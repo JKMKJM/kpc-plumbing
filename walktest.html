@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KPC Mic Test">
+<meta name="robots" content="noindex">
+<title>KPC Mic Test</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f1f5f9;color:#1e293b;font-size:16px;line-height:1.4;padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+header{background:#1a5fa8;color:#fff;padding:14px 16px}
+header h1{font-size:19px}header p{font-size:14px}
+main{max-width:520px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin-bottom:8px}
+button,.btn{display:block;width:100%;min-height:50px;border:0;border-radius:10px;font:700 16px/1.2 inherit;font-family:inherit;font-size:16px;font-weight:700;padding:12px;margin-top:8px;text-align:center;cursor:pointer;color:#fff;background:#1a5fa8}
+.green{background:#0b7a55}.red{background:#b91c1c}.plain{background:#e2e8f0;color:#1e293b}
+button:disabled{opacity:.5}
+video{display:block;width:100%;height:38vh;object-fit:cover;background:#0f172a;border-radius:10px}
+.bar{height:14px;background:#e2e8f0;border-radius:7px;overflow:hidden;margin:6px 0}
+.bar div{height:100%;width:0;background:#0b7a55}
+.status{font-weight:700;padding:10px;border-radius:8px;background:#e2e8f0;margin-bottom:8px}
+.status.on{background:#dcfce7;color:#14532d}.status.bad{background:#fee2e2;color:#7f1d1d}
+.step{display:flex;gap:10px;padding:10px 0;border-top:1px solid #e2e8f0}.step:first-of-type{border-top:0}
+.tag{flex:0 0 74px;font-size:13px;font-weight:700;text-align:center;border-radius:6px;padding:4px 2px;height:26px;background:#e2e8f0;color:#334155}
+.tag.ok{background:#dcfce7;color:#14532d}.tag.no{background:#fee2e2;color:#7f1d1d}
+.step small{display:block;color:#475569;font-size:14px}
+.photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.photos figure{width:calc(33.3% - 6px)}
+.photos img{width:100%;height:84px;object-fit:cover;border-radius:6px;display:block}.photos figcaption{font-size:13px;text-align:center}
+audio{width:100%;margin-top:6px}.two{display:flex;gap:8px}.hide{display:none!important}
+.warn{background:#fef3c7;border-color:#d97706}ol{padding-left:22px}
+</style>
+</head>
+<body>
+<header><h1>KPC Mic &amp; Camera Test</h1><p>Test page only. Everything stays on this phone.</p></header>
+<main>
+<div class="card warn hide" id="notHome"><h2>Put this on your home screen first</h2>
+<ol><li>Tap the Share button in Safari.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Close Safari and open <b>KPC Mic Test</b> from your home screen.</li></ol></div>
+
+<div class="card" id="liveCard">
+  <div class="status" id="status" role="status">Not recording</div>
+  <video id="cam" class="hide" playsinline muted autoplay></video>
+  <div id="meterBox" class="hide"><div class="bar"><div id="level"></div></div><small>The green bar should move when you talk.</small></div>
+  <button id="start" class="green">Start Walkthrough Test</button>
+  <div id="liveBtns" class="hide">
+    <button id="snap">Take Photo</button>
+    <label class="btn plain">Try the iPhone Camera<input id="native" type="file" accept="image/*" capture="environment" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    <button id="resume" class="red hide">Microphone stopped. Tap to keep going</button>
+    <button id="stop" class="red">Done</button>
+  </div>
+</div>
+
+<div class="card hide" id="playCard"><h2>Listen back</h2><p id="lenText"></p><div id="players"></div><div class="photos" id="photos"></div>
+  <p style="margin-top:12px;font-weight:700">Could you hear yourself clearly?</p>
+  <div class="two"><button class="green" id="hearYes">Yes</button><button class="red" id="hearNo">No</button></div></div>
+
+<div class="card"><h2>Do these in order</h2><div id="steps"></div></div>
+
+<div class="card"><h2>When you're finished</h2><p>Take a screenshot of the list, or copy the results, and send it in the chat.</p>
+<button id="copy">Copy Results</button><button id="wipe" class="plain">Delete Test Recordings</button></div>
+</main>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const KEY='kpcmt_state';
+const STEPS=[
+ ['mic','Start and talk','Tap Start, allow the microphone and camera, and count out loud to ten.'],
+ ['photo','Take 2 photos while talking','Use the blue Take Photo button. Keep talking the whole time.'],
+ ['native','Try the iPhone Camera button','Take one picture, tap Use Photo, then keep talking for 10 seconds.'],
+ ['lock','Lock the phone for 10 seconds','Press the side button, wait, unlock, and talk for 10 more seconds.'],
+ ['awake','Leave it alone for 1 minute','Keep talking and don\'t touch the screen. It should not go dark.'],
+ ['play','Tap Done and listen back','Play it, then tap Yes or No.'],
+ ['again','Close the app all the way and do it again','Swipe it closed, open it from the home screen, then tap Start and talk.'],
+ ['crash','Close it in the middle of recording','While it records, swipe it closed. Open it again and see if the recording was saved.']
+];
+let st={res:{},recLaunches:[],open:null};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}};
+const launch=Date.now();
+const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+if(!standalone)$('notHome').classList.remove('hide');
+
+function setRes(k,ok,note){st.res[k]={ok,note:note||''};keep();drawSteps();}
+function drawSteps(){
+  const box=$('steps');box.textContent='';
+  STEPS.forEach((s,i)=>{
+    const r=st.res[s[0]],d=document.createElement('div');d.className='step';
+    const t=document.createElement('div');t.className='tag'+(r?(r.ok?' ok':' no'):'');t.textContent=r?(r.ok?'Works':'Problem'):'Not yet';
+    const b=document.createElement('div'),h=document.createElement('b'),m=document.createElement('small');
+    h.textContent=(i+1)+'. '+s[1];m.textContent=r&&r.note?r.note:s[2];b.append(h,m);d.append(t,b);box.append(d);
+  });
+}
+
+// --- storage on this phone only ---
+let dbp=null;
+function db(){return dbp||(dbp=new Promise((ok,no)=>{const q=indexedDB.open('kpcmt',1);
+  q.onupgradeneeded=()=>{q.result.createObjectStore('a',{keyPath:'k'});q.result.createObjectStore('p',{keyPath:'k'});};
+  q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);}));}
+async function put(store,v){const d=await db();return new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).put(v);t.oncomplete=ok;t.onerror=()=>no(t.error);});}
+async function all(store){const d=await db();return new Promise((ok,no)=>{const q=d.transaction(store).objectStore(store).getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});}
+async function wipeDB(){const d=await db();return new Promise((ok,no)=>{const t=d.transaction(['a','p'],'readwrite');t.objectStore('a').clear();t.objectStore('p').clear();t.oncomplete=ok;t.onerror=()=>no(t.error);});}
+
+// --- recording ---
+let on=false,stream=null,rec=null,seg=-1,t0=0,peak=0,ac=null,raf=0,wake=null,wakeOK=false,chunks=0,photos=0,hiddenAt=0,via='',lastTouch=0,sid='',writes=[],restarts=0,checking=false,awakeDone=false,tick=0;
+const pad=n=>String(n).padStart(2,'0');
+const clock=s=>Math.floor(s/60)+':'+pad(Math.floor(s%60));
+const secs=()=>(Date.now()-t0)/1000;
+function status(t,c){$('status').textContent=t;$('status').className='status '+(c||'');}
+function pickType(){return ['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';}
+
+async function wakeLock(){
+  try{wake=await navigator.wakeLock.request('screen');wakeOK=true;}catch(e){wakeOK=false;}
+}
+function killStream(){if(stream)stream.getTracks().forEach(t=>{t.onended=null;t.stop();});stream=null;}
+
+async function openSegment(){
+  if(rec&&rec.state!=='inactive'){await stopRec();}
+  killStream();
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+  $('cam').srcObject=stream;$('cam').classList.remove('hide');$('cam').play().catch(()=>{});
+  const type=pickType();seg++;const mySeg=seg;let n=0;
+  const audio=new MediaStream(stream.getAudioTracks());
+  rec=new MediaRecorder(audio,type?{mimeType:type,audioBitsPerSecond:48000}:undefined);
+  const mime=rec.mimeType||type,my=sid;
+  rec.ondataavailable=e=>{if(!e.data||!e.data.size)return;chunks++;const k=my+'_'+pad(mySeg)+'_'+String(n++).padStart(5,'0');
+    writes.push(e.data.arrayBuffer().then(b=>put('a',{k,s:my,g:mySeg,m:mime,b})).catch(err=>{status('Could not save audio: '+err.message,'bad');}));};
+  rec.start(2000);
+  meter(audio);
+}
+function stopRec(){return new Promise(ok=>{if(!rec||rec.state==='inactive')return ok();const t=setTimeout(ok,3000);rec.onstop=()=>{clearTimeout(t);ok();};try{rec.stop();}catch(e){clearTimeout(t);ok();}});}
+
+function meter(s){
+  cancelAnimationFrame(raf);
+  try{
+    if(ac)ac.close().catch(()=>{});
+    ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{});
+    const a=ac.createAnalyser();a.fftSize=512;ac.createMediaStreamSource(s).connect(a);const buf=new Uint8Array(a.fftSize);
+    const loop=()=>{if(!on)return;a.getByteTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v-128));
+      peak=Math.max(peak,m);$('level').style.width=Math.min(100,m*2)+'%';
+      if(m>8&&secs()>2&&!(st.res.mic&&st.res.mic.ok))setRes('mic',true,'The microphone hears you.');
+      raf=requestAnimationFrame(loop);};
+    loop();
+  }catch(e){}
+}
+
+async function start(){
+  $('start').disabled=true;status('Asking for the microphone and camera...');
+  try{
+    await wipeDB();sid=String(Date.now());seg=-1;chunks=0;photos=0;peak=0;restarts=0;writes=[];awakeDone=false;
+    $('playCard').classList.add('hide');
+    on=true;t0=Date.now();lastTouch=Date.now();
+    await openSegment();
+    st.open={sid,t0};keep();
+    wakeLock();
+    $('start').classList.add('hide');$('liveBtns').classList.remove('hide');$('meterBox').classList.remove('hide');$('resume').classList.add('hide');
+    clearInterval(tick);tick=setInterval(onTick,500);
+  }catch(e){
+    on=false;killStream();st.open=null;
+    setRes('mic',false,'Would not start: '+(e.name||'')+' '+(e.message||''));
+    status(e.name==='NotAllowedError'?'The microphone or camera was not allowed. Check Settings, then try again.':'Would not start: '+e.message,'bad');
+  }
+  $('start').disabled=false;
+}
+function onTick(){
+  if(!on||document.hidden||checking)return;
+  const s=secs(),tr=stream&&stream.getAudioTracks()[0];
+  const live=tr&&tr.readyState==='live'&&!tr.muted&&rec&&rec.state==='recording';
+  status(live?'Recording '+clock(s):'Microphone stopped',live?'on':'bad');
+  if(live&&s>5&&chunks>1&&!st.recLaunches.includes(launch)&&peak>8){st.recLaunches.push(launch);keep();
+    if(st.recLaunches.length>1)setRes('again',true,'Recording worked again after closing and reopening.');}
+  if(s>15&&peak<=8&&!st.res.mic)setRes('mic',false,'Recording started, but no sound was heard.');
+  if(!awakeDone&&live&&Date.now()-lastTouch>60000){awakeDone=true;setRes('awake',true,'The screen stayed on for 1 minute'+(wakeOK?'.':', but the stay-awake setting is not available.'));}
+}
+
+// Came back from the lock screen, another app, or the iPhone camera
+async function comeBack(){
+  if(!on||checking||!hiddenAt&&!via)return;
+  checking=true;const key=via||'lock',gone=hiddenAt?Math.round((Date.now()-hiddenAt)/1000):0;hiddenAt=0;via='';lastTouch=Date.now();
+  wakeLock();status('Checking the microphone...');
+  await new Promise(r=>setTimeout(r,1500));
+  const before=chunks;await new Promise(r=>setTimeout(r,4500));
+  const tr=stream&&stream.getAudioTracks()[0];
+  const ok=tr&&tr.readyState==='live'&&!tr.muted&&rec&&rec.state==='recording'&&chunks>before;
+  const what=key==='native'?'the iPhone camera':'being locked'+(gone?' '+gone+' seconds':'');
+  if(ok){setRes(key,true,'Still recording after '+what+'. Listen back to check for a gap.');if($('cam').paused)$('cam').play().catch(()=>{});}
+  else{
+    try{await openSegment();restarts++;setRes(key,true,'The microphone stopped during '+what+', then restarted by itself.');}
+    catch(e){setRes(key,false,'The microphone stopped during '+what+' and needed a tap to restart ('+(e.name||'error')+').');$('resume').classList.remove('hide');}
+  }
+  checking=false;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!on)return;
+  if(document.hidden){hiddenAt=Date.now();try{rec&&rec.state==='recording'&&rec.requestData();}catch(e){}}
+  else comeBack();
+});
+addEventListener('pagehide',()=>{try{rec&&rec.state==='recording'&&rec.requestData();}catch(e){}});
+addEventListener('pointerdown',()=>{lastTouch=Date.now();});
+
+$('resume').onclick=async()=>{try{await openSegment();restarts++;$('resume').classList.add('hide');}catch(e){status('Still would not restart: '+e.message,'bad');}};
+function savePhoto(url,how){photos++;const at=secs();writes.push(put('p',{k:sid+'_'+pad(photos),s:sid,at,how,url}));}
+$('snap').onclick=()=>{
+  const v=$('cam');if(!v.videoWidth){setRes('photo',false,'The camera picture never showed up.');return;}
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  savePhoto(c.toDataURL('image/jpeg',.85),'app');
+  const before=chunks,size=c.width+' x '+c.height;$('snap').textContent='Photo '+photos+' saved';setTimeout(()=>{$('snap').textContent='Take Photo';},900);
+  if(photos>1)setTimeout(()=>{if(on)setRes('photo',chunks>before,chunks>before?'Photos work while recording ('+size+').':'The recording stopped when a photo was taken.');},4500);
+};
+$('native').onclick=()=>{via='native';};
+$('native').addEventListener('cancel',()=>{comeBack();});
+$('native').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){const r=new FileReader();r.onload=()=>savePhoto(r.result,'iPhone');r.readAsDataURL(f);}comeBack();};
+
+$('stop').onclick=async()=>{
+  $('stop').disabled=true;status('Saving...');await stopRec();const wall=secs();on=false;clearInterval(tick);cancelAnimationFrame(raf);killStream();
+  try{wake&&wake.release();}catch(e){}
+  await Promise.allSettled(writes);st.open=null;keep();
+  $('cam').classList.add('hide');$('liveBtns').classList.add('hide');$('meterBox').classList.add('hide');$('start').classList.remove('hide');$('start').textContent='Start Again';$('stop').disabled=false;
+  status('Saved on this phone');await show(sid,wall);
+};
+
+async function show(id,wall){
+  const a=(await all('a')).filter(x=>x.s===id).sort((x,y)=>x.k<y.k?-1:1),p=(await all('p')).filter(x=>x.s===id);
+  const segs={};a.forEach(x=>{(segs[x.g]=segs[x.g]||{m:x.m,b:[]}).b.push(x.b);});
+  const box=$('players');box.textContent='';let total=0;
+  const dc=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,44100);
+  for(const g of Object.keys(segs)){
+    const blob=new Blob(segs[g].b,{type:segs[g].m});
+    const el=document.createElement('audio');el.controls=true;el.src=URL.createObjectURL(blob);box.append(el);
+    try{total+=(await dc.decodeAudioData(await blob.arrayBuffer())).duration;}catch(e){}
+  }
+  st.len=(total?clock(total):'unknown')+(wall?' of '+clock(wall):'')+', '+Object.keys(segs).length+' part(s)';keep();
+  $('lenText').textContent='Recorded '+(total?clock(total):'(length unknown)')+(wall?' out of '+clock(wall):'')+'.';
+  const ph=$('photos');ph.textContent='';
+  p.forEach(x=>{const f=document.createElement('figure'),i=document.createElement('img'),c=document.createElement('figcaption');i.src=x.url;i.alt='Test photo at '+clock(x.at);c.textContent='at '+clock(x.at);f.append(i,c);ph.append(f);});
+  $('playCard').classList.remove('hide');
+  return total;
+}
+$('hearYes').onclick=()=>{setRes('play',true,'Playback was clear. Recorded '+st.len+'.');$('playCard').scrollIntoView({block:'end'});};
+$('hearNo').onclick=()=>{setRes('play',false,'Playback was not clear. Recorded '+st.len+'.');};
+
+$('copy').onclick=async()=>{
+  const lines=['KPC mic test',(standalone?'Home screen app':'In the browser, not home screen'),navigator.userAgent,'Recorded: '+(st.len||'none')];
+  STEPS.forEach((s,i)=>{const r=st.res[s[0]];lines.push((i+1)+'. '+s[1]+': '+(r?(r.ok?'WORKS':'PROBLEM')+' - '+r.note:'not done'));});
+  try{await navigator.clipboard.writeText(lines.join('\n'));$('copy').textContent='Copied';}catch(e){$('copy').textContent='Could not copy. Send a screenshot';}
+  setTimeout(()=>{$('copy').textContent='Copy Results';},2500);
+};
+$('wipe').onclick=async()=>{
+  if(on){status('Tap Done first, then delete.','bad');return;}
+  if(!confirm('Delete the test recordings, photos and results from this phone?'))return;
+  await wipeDB();st={res:{},recLaunches:[],open:null};try{localStorage.removeItem(KEY);}catch(e){}
+  $('playCard').classList.add('hide');drawSteps();status('Test recordings deleted');
+};
+$('start').onclick=start;
+
+drawSteps();
+if(!navigator.mediaDevices||!window.MediaRecorder){status('This phone\'s browser cannot record here.','bad');$('start').disabled=true;}
+// Closed in the middle of a recording last time?
+if(st.open){const o=st.open;st.open=null;keep();
+  show(o.sid,0).then(t=>{setRes('crash',t>0,t>0?'Saved '+clock(t)+' of audio even though the app was closed.':'The recording was lost when the app closed.');status('Found a recording from before the app closed','on');}).catch(()=>setRes('crash',false,'The saved recording could not be opened.'));}
+})();
+</script>
+</body>
+</html>
