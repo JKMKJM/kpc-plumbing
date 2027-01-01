@@ -188,9 +188,11 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 .walk-view{flex:1;min-height:0;position:relative;background:black}
 .walk-view video{width:100%;height:100%;object-fit:contain;display:block}
 .walk-flash{position:absolute;inset:0;background:white;opacity:0;pointer-events:none;transition:opacity .25s}
+.walk-paused{display:none;position:absolute;left:0;right:0;top:0;padding:16px;background:rgba(146,64,14,.92);flex-direction:column;align-items:center;text-align:center;font-size:14px}.walk-paused div{font-size:22px;font-weight:700}
 .walk-level{height:8px;background:#334155}.walk-level div{height:100%;width:0;background:#22c55e}
 .walk-ctl{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .walk-ctl button,.walk-ctl label{border:none;border-radius:12px;min-height:48px;padding:10px;font-size:15px;font-weight:700;font-family:inherit;background:#334155;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center}
+.walk-ctl .go{background:#b45309}
 .walk-ctl .wide{grid-column:1/-1}.walk-ctl .snap{background:#1a5fa8;min-height:64px;font-size:18px}.walk-ctl .done{background:#0d7a56}.walk-ctl .stopd{background:#b91c1c}
 .walk-row{display:block;width:100%;text-align:left;border:none;border-top:1px solid #f1f5f9;background:none;padding:11px 0;font-family:inherit;color:inherit;cursor:pointer}
 .walk-wait{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px;font-size:13px;color:#78350f;margin-top:8px}
@@ -1288,11 +1290,12 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 <!-- WALKTHROUGH -->
 <div class="walk-rec" id="walk-rec">
   <div class="walk-top"><span id="walk-status" role="status">Starting...</span><span id="walk-count">0 photos</span></div>
-  <div class="walk-view"><video id="walk-video" playsinline muted autoplay></video><div class="walk-flash" id="walk-flash"></div></div>
+  <div class="walk-view"><video id="walk-video" playsinline muted autoplay></video><div class="walk-paused" id="walk-paused"><div>⏸ Paused</div><span>Nothing is being recorded. You can still take photos.</span></div><div class="walk-flash" id="walk-flash"></div></div>
   <div class="walk-level"><div id="walk-level"></div></div>
   <div class="walk-ctl">
     <button class="wide stopd" id="walk-resume" style="display:none" onclick="walkResume()">Microphone stopped. Tap to keep going</button>
     <button class="wide snap" id="walk-snap" onclick="walkSnap()">📷 Take Photo</button>
+    <button class="wide" id="walk-pause" onclick="walkPause()">⏸ Pause</button>
     <label id="walk-phone-cam">Phone Camera<input type="file" id="walk-file" accept="image/*" capture="environment" style="position:absolute;width:1px;height:1px;opacity:0"></label>
     <button id="walk-light" onclick="walkLight()">🔦 Light</button>
     <button onclick="walkThrowAway()">Throw Away</button>
@@ -2244,7 +2247,7 @@ let estPhotos=[];      // saved photo URLs for the open estimate
 let peSource=null;     // {wo:...} when started from a work order
 
 function openPhotoEst(){
-  peFiles=[];peResult=null;peOption=0;peSource=null;
+  peFiles=[];peResult=null;peOption=0;peSource=null;peLabels();document.getElementById('pe-go').disabled=false;
   {const h=document.getElementById('pe-from-wo');if(h)h.style.display='none';}
   document.getElementById('pe-notes').value='';
   document.getElementById('pe-results').innerHTML='';
@@ -2290,7 +2293,7 @@ async function runPhotoEst(){
   if(!peFiles.length&&!document.getElementById('pe-notes').value.trim()){toast('Add a photo or describe the job');return;}
   const btn=document.getElementById('pe-go');
   const status=document.getElementById('pe-status');
-  btn.disabled=true;btn.textContent='Looking at photos...';
+  btn.disabled=true;btn.textContent=peSource&&peSource.walk?'Building the estimate...':'Looking at photos...';
   status.textContent='This usually takes 20–40 seconds.';
   document.getElementById('pe-results').innerHTML='';
   try{
@@ -2309,14 +2312,14 @@ async function runPhotoEst(){
       throw new Error(msg);
     }
     if(!data||!Array.isArray(data.options)||!data.options.length)throw new Error((data&&data.error)||'No options came back. Try again.');
-    peResult=data;peOption=0;
+    peResult=walkFixEstimate(data);peOption=0;
     status.textContent='';
     renderPEResults();
   }catch(e){
     console.error('Photo estimate error:',e);
     status.innerHTML='<span style="color:#dc2626;font-weight:600">Could not get an estimate: '+esc(e.message)+'</span>';
   }finally{
-    btn.disabled=false;btn.textContent='🔍 Look at photos';
+    btn.disabled=false;btn.textContent=peGoText();
   }
 }
 
@@ -2398,10 +2401,12 @@ async function peAddToEstimate(){
     const known=new Set([...BASE_PG,...customPG].map(p=>(p.name||'').toLowerCase()));
     for(const it of chosen){
       const price=parseFloat(it.price)||0;
-      if(it.guide_id||price<=0||known.has(it.desc.trim().toLowerCase()))continue;
+      const gName=peGuideName(it);
+      if(it.guide_id||price<=0||known.has(gName.toLowerCase()))continue;
+      known.add(gName.toLowerCase());
       try{
-        const{data,error}=await sb.from('price_guide').insert({name:it.desc.trim(),cat:it.category||'Other',price}).select();
-        if(!error&&data&&data[0]){customPG.push({id:data[0].id,name:it.desc.trim(),cat:it.category||'Other',price});sv('kpc_custom_pg',customPG);}
+        const{data,error}=await sb.from('price_guide').insert({name:gName,cat:it.category||'Other',price}).select();
+        if(!error&&data&&data[0]){customPG.push({id:data[0].id,name:gName,cat:it.category||'Other',price});sv('kpc_custom_pg',customPG);}
       }catch(e){console.warn('Price guide save failed',e);}
     }
   }
@@ -8886,7 +8891,8 @@ async function walkCodeSave(){
 // ---- Recording ----
 let wr=null; // the walkthrough being recorded right now
 function walkMime(){return ['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';}
-const walkNow=()=>(Date.now()-wr.s.started)/1000;
+// Recorded time only. Paused time does not count.
+const walkNow=()=>((wr.pausedAt||Date.now())-wr.s.started-wr.off)/1000;
 function walkSaveSession(){const s=wr.s;return wr.chain=wr.chain.then(()=>walkPut('w',s)).catch(e=>walkStoreFail(e));}
 function walkStoreFail(e){console.error('Walkthrough save',e);if(wr)wr.fail='This phone could not save: '+(e&&e.message||'storage problem');}
 
@@ -8917,9 +8923,9 @@ async function startWalk(woId,given,made){
   if(!navigator.mediaDevices||!window.MediaRecorder){alert('This browser cannot record. Open the app on your phone.');return;}
   if(!ld('kpc_walk_code','')){walkAskCode('',()=>startWalk(woId));return;}
   let id=Date.now()+'-';crypto.getRandomValues(new Uint8Array(12)).forEach(b=>{id+='abcdefghijklmnopqrstuvwxyz012345'[b%32];});
-  wr={chain:Promise.resolve(),writes:new Set(),photos:0,rec:null,stream:null,peakAll:0,meterOK:false,hidden:0,busy:false,ending:false,
+  wr={chain:Promise.resolve(),writes:new Set(),photos:0,rec:null,stream:null,peakAll:0,meterOK:false,hidden:0,busy:false,ending:false,pausedAt:0,off:0,
     s:{id,woId,woNum:wo.wo_num||String(woId),name:jobName(wo),problem:wo.problem_description||'',equipment:[wo.equipment_name,wo.make,wo.model].filter(Boolean).join(', '),started:Date.now(),secs:0,state:'rec',segs:[],made:!!made}};
-  walkEl('walk-status').textContent='Starting...';walkEl('walk-count').textContent='0 photos';walkEl('walk-resume').style.display='none';
+  walkEl('walk-status').textContent='Starting...';walkEl('walk-count').textContent='0 photos';walkEl('walk-resume').style.display='none';walkPauseLook(false);
   walkEl('walk-rec').classList.add('open');document.body.style.overflow='hidden';
   try{
     await walkOpenMic();
@@ -8980,6 +8986,7 @@ function walkEndSeg(){
 function walkTick(){
   if(!wr||wr.ending||wr.busy||document.hidden)return;
   const secs=walkNow(),tr=wr.stream&&wr.stream.getAudioTracks()[0],seg=wr.s.segs[wr.s.segs.length-1];
+  if(wr.pausedAt){if(!wr.fail)walkEl('walk-status').textContent='⏸ Paused at '+walkClock(secs);else walkEl('walk-status').textContent='⚠️ '+wr.fail;return;}
   const live=tr&&tr.readyState==='live'&&!tr.muted&&wr.rec&&wr.rec.state==='recording'&&Date.now()-wr.lastData<9000;
   if(wr.fail){walkEl('walk-status').textContent='⚠️ '+wr.fail;return;}
   if(!live){wr.dead=(wr.dead||0)+1;walkEl('walk-status').textContent='⚠️ Microphone stopped';if(wr.dead===20)walkReopen();return;}
@@ -8990,7 +8997,7 @@ function walkTick(){
 }
 // Listen for pauses 20 times a second
 function walkHear(){
-  if(!wr||!wr.an||wr.busy||wr.ending||document.hidden)return;
+  if(!wr||!wr.an||wr.busy||wr.ending||wr.pausedAt||document.hidden)return;
   const seg=wr.s.segs[wr.s.segs.length-1];if(!seg)return;
   let p=0;wr.an.getByteTimeDomainData(wr.buf);for(const v of wr.buf)p=Math.max(p,Math.abs(v-128));
   walkEl('walk-level').style.width=Math.min(100,p*2)+'%';
@@ -9011,6 +9018,7 @@ function walkResume(){if(wr)walkReopen();}
 async function walkAwake(){try{if(wr)wr.wake=await navigator.wakeLock.request('screen');}catch(e){}}
 async function walkBack(){ // back from the lock screen, a call or the phone camera
   if(!wr||wr.busy||wr.ending)return;
+  if(wr.pausedAt){walkAwake();if(walkEl('walk-video').srcObject)walkEl('walk-video').play().catch(()=>{});return;}
   walkAwake();wr.busy=true;const me=wr;
   await new Promise(r=>setTimeout(r,1200));if(wr!==me)return;
   const at=Date.now();await new Promise(r=>setTimeout(r,2800));if(wr!==me)return;
@@ -9018,6 +9026,25 @@ async function walkBack(){ // back from the lock screen, a call or the phone cam
   const tr=wr.stream&&wr.stream.getAudioTracks()[0];
   if(!(tr&&tr.readyState==='live'&&!tr.muted&&wr.rec&&wr.rec.state==='recording'&&wr.lastData>at))await walkReopen();
   else if(walkEl('walk-video').paused)walkEl('walk-video').play().catch(()=>{});
+}
+// Pause: the microphone is off and nothing is recorded. Photos still work.
+function walkPauseLook(on){
+  const b=walkEl('walk-pause');b.textContent=on?'▶ Keep Recording':'⏸ Pause';b.classList.toggle('go',on);
+  walkEl('walk-paused').style.display=on?'flex':'none';if(on)walkEl('walk-level').style.width='0';
+}
+async function walkPause(){
+  if(!wr||wr.ending||wr.busy)return;
+  const me=wr;
+  if(!wr.pausedAt){
+    wr.pausedAt=Date.now();wr.busy=true;walkPauseLook(true);
+    try{await walkEndSeg();if(me.stream&&me.pausedAt)me.stream.getAudioTracks().forEach(t=>{t.enabled=false;});}finally{me.busy=false;}
+    if(wr===me)walkSaveSession();
+    return;
+  }
+  const tr=wr.stream&&wr.stream.getAudioTracks()[0];
+  wr.off+=Date.now()-wr.pausedAt;wr.pausedAt=0;walkPauseLook(false);wr.dead=0;
+  if(tr&&tr.readyState==='live'&&!tr.muted){tr.enabled=true;try{walkBeginSeg();walkSaveSession();if(wr.ac&&wr.ac.state!=='running')wr.ac.resume().catch(()=>{});return;}catch(e){console.error(e);}}
+  await walkReopen();
 }
 async function walkLight(){
   try{wr.torch=!wr.torch;await wr.stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:wr.torch}]});}catch(e){toast('The light is not available');}
@@ -9224,6 +9251,7 @@ function walkShow(){
   b.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h3>Walkthrough, ${walkDay(w.started)}</h3><button class="job-x" aria-label="Close" onclick="closeWalk()">✕</button></div>
     ${w.cut?'<div class="walk-wait">The app closed during this one, so the end may be missing.</div>':''}
     <div class="walk-sec" style="border:none"><p>${esc(w.summary)}</p></div>
+    <button class="job-btn big green" style="width:100%;margin-bottom:8px" onclick="walkEstimate()">📋 Make Estimate</button>
     ${w.check.length?`<div class="walk-wait"><b>Double-check these</b><ul style="padding-left:18px">${w.check.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`:''}
     ${w.sections.map(s=>`<div class="walk-sec"><h4>${esc(s.title)}</h4><p>${esc(s.notes)}</p>${s.photos.length?`<div class="photos-grid">${s.photos.map(pic).join('')}</div>`:''}</div>`).join('')}
     ${w.todo.length?`<div class="walk-sec"><h4>To Do</h4>${w.todo.map((t,i)=>`<label class="walk-todo${t.done?' did':''}"><input type="checkbox" ${t.done?'checked':''} onchange="walkTick2(${i},this)"><span>${esc(t.t)}</span></label>`).join('')}</div>`:''}
@@ -9305,6 +9333,83 @@ window.addEventListener('load',()=>{
   // Once a day, clear out recordings that are past 7 days
   if(ld('kpc_walk_code','')&&Date.now()-ld('kpc_walk_sweep',0)>86400000)setTimeout(()=>walkCall('check').then(()=>sv('kpc_walk_sweep',Date.now())).catch(()=>{}),8000);
 });
+
+// ---- Draft estimate from a walkthrough ----
+// Uses the same photo estimator and screen as Estimate from Photo.
+function walkEstNotes(w,wo){
+  const out=[],areas=w.sections.filter(s=>s.notes).map(s=>s.title).filter(Boolean),todo=w.todo.filter(t=>!t.done).map(t=>t.t),did=w.todo.filter(t=>t.done).map(t=>t.t);
+  out.push('These notes are from a walkthrough of the job.');
+  if(wo.problem_description)out.push('Problem on the work order: '+wo.problem_description);
+  if(w.summary)out.push('Summary: '+w.summary);
+  w.sections.filter(s=>s.notes).forEach(s=>out.push((s.title||'Notes')+':\n'+s.notes));
+  if(todo.length)out.push('Work to price:\n- '+todo.join('\n- '));
+  if(did.length)out.push('Already done, leave off:\n- '+did.join('\n- '));
+  if(w.parts.length)out.push('Parts needed:\n- '+w.parts.map(p=>(p.qty?p.qty+' x ':'')+p.name).join('\n- '));
+  if(w.check.length)out.push('Not certain, put these in questions:\n- '+w.check.join('\n- '));
+  if(wo.swo_num)out.push('Home warranty job (SWO '+wo.swo_num+').');
+  out.push('How to build it: make one estimate for the whole job. Every option covers all of the work to price.'+
+    (areas.length>1?' Keep the lines for one area together, in this order: '+areas.join(', ')+'. Start each line with its area name and a colon, like "'+areas[0]+': ...".':'')+
+    ' Include every part listed and never leave work out. Keep each price guide item on its own line. Use up to 20 lines if the job needs them, even if a smaller limit is given elsewhere.'+
+    ' Do not charge twice for the same work. In the lowest option, only add work that is not in these notes when code requires it. Put any other ideas in questions or in a higher option.');
+  return out.join('\n\n');
+}
+async function walkEstimate(){
+  const w=walkSaved[walkOpenKey];if(!w)return;
+  if(currentWOId===w.wo_id)await flushWO();
+  const wo=allWOs.find(x=>x.id===w.wo_id);if(!wo){toast('This job is no longer in the cloud');return;}
+  const have=jobDocs(wo).filter(isEst);
+  if(have.length&&!confirm('This job already has '+have.map(d=>d.inv_num).join(', ')+'. Make another estimate?'))return;
+  closeWalk();openPhotoEst();
+  peSource={walk:w,wo:{...wo,address:wo.address||wo.department||'',_woId:wo.id}};peLabels();
+  const h=walkEl('pe-from-wo'),parts=w.parts.map(p=>(p.qty?p.qty+' x ':'')+p.name),todo=w.todo.filter(t=>!t.done).map(t=>t.t);
+  h.style.display='block';
+  h.innerHTML='<b>'+esc((wo.wo_num||'')+' – '+jobName(wo))+'</b><br>A new estimate will be started for this job.'+
+    (todo.length||parts.length?'<br><b>Make sure these are covered:</b><ul style="margin:2px 0 0 18px">'+[...todo,...parts].map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'');
+  const notes=walkEstNotes(w,wo);walkEl('pe-notes').value=notes;
+  const many=w.sections.filter(s=>s.notes).length>1;walkEl('pe-type').value=many?'':peGuessType(w.summary+' '+w.todo.map(t=>t.t).join(' '));
+  // Up to 6 photos, taking one from each area first
+  const rows=w.sections.map(s=>s.photos.slice()),pick=[];
+  while(pick.length<6&&rows.some(r=>r.length))rows.forEach(r=>{if(r.length&&pick.length<6)pick.push(r.shift());});
+  const list=pick.map(n=>w.photos.find(p=>p.n===n)).filter(p=>p&&p.url);
+  if(!list.length)return;
+  const src=peSource,st=walkEl('pe-status');st.textContent='Loading photos...';walkEl('pe-go').disabled=true;let bad=0;
+  for(const p of list){
+    try{const r=await fetch(p.url);if(!r.ok)throw new Error('gone');const b=await r.blob();if(peSource!==src)return;peFiles.push({file:b,url:URL.createObjectURL(b)});renderPEThumbs();}
+    catch(e){bad++;}
+  }
+  if(peSource!==src)return;
+  walkEl('pe-go').disabled=false;st.textContent=bad?bad+(bad===1?' photo':' photos')+' could not be loaded. You can still make the estimate.':'';
+}
+function peLabels(){
+  const walk=!!(peSource&&peSource.walk),m=walkEl('photo-est-modal');
+  m.querySelector('h3').textContent=walk?'🎙 Estimate from Walkthrough':'📷 Estimate from Photo';
+  m.querySelector('.modal-sub').textContent=walk?'Uses your walkthrough notes, photos and price guide. You check everything before it goes on the estimate.':'Take photos of the job. The app suggests options using your price guide. You check everything before it goes on the estimate.';
+  walkEl('pe-notes').style.minHeight=walk?'150px':'60px';
+  walkEl('pe-go').textContent=peGoText();
+}
+// Save the item to the price guide without the area name in front
+function peGuideName(it){
+  const d=it.desc.trim();if(!peSource||!peSource.walk)return d;
+  const a=peSource.walk.sections.map(s=>(s.title||'').trim()).find(t=>t&&d.toLowerCase().startsWith(t.toLowerCase()+':'));
+  return a?d.slice(a.length+1).trim()||d:d;
+}
+function peGoText(){return peSource&&peSource.walk?'📋 Make Estimate':'🔍 Look at photos';}
+// Only the price guide sets a price. Anything else is a guess until someone types the real one.
+function walkFixEstimate(r){
+  if(!peSource||!peSource.walk)return r;
+  const guide=new Map([...BASE_PG,...customPG].map(p=>[String(p.id),p])),areas=peSource.walk.sections.map(s=>(s.title||'').toLowerCase().trim()).filter(Boolean);
+  const where=it=>{const d=(it.desc||'').toLowerCase(),i=areas.findIndex(a=>d.startsWith(a+':'));return i<0?areas.length:i;};
+  r.options.forEach(o=>{
+    (o.items||[]).forEach(it=>{
+      const g=it.guide_id==null?null:guide.get(String(it.guide_id));
+      if(g){it.price=parseFloat(g.price)||0;it.needs_price=!(it.price>0);}
+      else{it.ai_guess=parseFloat(it.ai_guess)||parseFloat(it.price)||0;it.price=0;it.guide_id=null;it.needs_price=true;}
+    });
+    o.items=(o.items||[]).map((it,i)=>[it,i]).sort((a,b)=>where(a[0])-where(b[0])||a[1]-b[1]).map(x=>x[0]);
+  });
+  setTimeout(()=>walkEl('pe-results').scrollIntoView({behavior:'smooth',block:'start'}),100);
+  return r;
+}
 </script>
 </body>
 </html>
