@@ -96,6 +96,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .empty-state .icon{font-size:40px;margin-bottom:10px}
 .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:white;padding:10px 20px;border-radius:999px;font-size:13px;font-weight:500;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;white-space:nowrap}
 .toast.show{opacity:1}
+#saved-views{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e2e8f0;border-radius:10px;padding:4px;margin-bottom:10px}
+.saved-job{display:inline-block;border:none;border-radius:6px;padding:5px 8px;margin-top:6px;font-size:11px;font-weight:700;font-family:inherit;background:#e8f4fd;color:#1a5fa8;cursor:pointer}.saved-job.finished{background:#dcfce7;color:#14532d}.saved-job.trash{background:#fee2e2;color:#991b1b}.saved-job.none{background:#f1f5f9;color:#475569;cursor:default}
 #jobs-views{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:#e2e8f0;border-radius:10px;padding:4px;margin-bottom:10px}
 .jobs-view{border:none;background:none;border-radius:8px;padding:9px 4px;font-size:12px;font-weight:700;color:#475569;font-family:inherit;cursor:pointer}
 .jobs-view.on{background:white;color:#1a5fa8;box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -482,7 +484,8 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 
   <!-- SAVED TAB -->
   <div id="tab-saved" class="content" style="display:none">
-    <div class="search-box"><input type="text" id="saved-search" placeholder="Search by client, invoice #, technician..." oninput="filterSaved()"></div>
+    <div id="saved-views"></div>
+    <div class="search-box"><input type="text" id="saved-search" placeholder="Search by client, invoice #, job #..." oninput="filterSaved()"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
       <button onclick="exportQBIIF()" style="background:#2CA01C;color:white;border:none;border-radius:10px;padding:10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:5px">📊 Export to QuickBooks</button>
       <button onclick="exportInvoicesCSV()" style="background:#1a5fa8;color:white;border:none;border-radius:10px;padding:10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:5px">📋 Export CSV</button>
@@ -501,6 +504,8 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
       <span class="flt" onclick="setPayFilter('paid')">✅ Paid</span>
       <span class="flt" onclick="setPayFilter('partial')">💰 Partial</span>
     </div>
+    <div class="jobs-hint" id="saved-hint"></div>
+    <div id="saved-also"></div>
     <div id="saved-list"></div>
   </div>
 
@@ -1522,6 +1527,7 @@ function setF(f){
 
 function setPayFilter(f){
   payFilter=f;
+  if(f==='paid')savedView='done';else if(f!=='all')savedView='active';
   document.querySelectorAll('#pay-filter-row .flt').forEach(b=>{
     b.classList.toggle('on',
       (f==='all'&&b.textContent==='All')||
@@ -1786,10 +1792,7 @@ async function loadAndRenderSaved(){
   c.innerHTML='<div class="loading">Loading...</div>';
   setSyncStatus('syncing');
   try{
-    const {data,error}=await sb.from('docs').select('*').order('created_at',{ascending:false});
-    if(error)throw error;
-    allDocs=data||[];
-    document.getElementById('saved-count').textContent=allDocs.length;
+    await loadJobs();
     setSyncStatus('ok');
     filterSaved();
   } catch(e){
@@ -1798,18 +1801,6 @@ async function loadAndRenderSaved(){
   }
 }
 
-function filterSaved(){
-  const search=(document.getElementById('saved-search').value||'').toLowerCase();
-  let filtered=allDocs.filter(d=>
-    (d.client_name||'').toLowerCase().includes(search)||
-    (d.inv_num||'').toLowerCase().includes(search)||
-    (d.technician||'').toLowerCase().includes(search)
-  );
-  if(payFilter==='paid')filtered=filtered.filter(d=>d.paid===true);
-  else if(payFilter==='unpaid')filtered=filtered.filter(d=>!d.paid&&d.doc_type!=='estimate');
-  else if(payFilter==='partial')filtered=filtered.filter(d=>d.payment_method&&!d.paid);
-  renderSavedList(filtered);
-}
 
 let selectMode=false;
 let selectedDocs=new Set();
@@ -1828,7 +1819,7 @@ function toggleSelectMode(){
 
 function selectAllDocs(){
   if(!selectMode)toggleSelectMode();
-  allDocs.forEach(d=>selectedDocs.add(d.id));
+  savedInView(savedHits(),savedView).forEach(d=>selectedDocs.add(d.id));
   updateSelectionBar();
   filterSaved();
 }
@@ -1879,6 +1870,7 @@ function renderSavedList(docs){
           ${doc.emailed?`<span class="badge" style="background:#1a5fa8;color:white">✉ Sent</span>`:''}
         </div>
         <div class="saved-meta">${doc.technician?doc.technician+' · ':''}${doc.inv_date||new Date(doc.created_at).toLocaleDateString()}${doc.payment_method?' · '+doc.payment_method:''}${doc.emailed_to?' · Emailed to '+doc.emailed_to:''}</div>
+        ${savedJobTag(doc)}
       </div>
       <div style="display:flex;align-items:center;gap:6px">
         <div class="saved-total">$${(doc.total||0).toFixed(2)}</div>
@@ -1900,7 +1892,7 @@ async function togglePaid(id,currentPaid){
     if(doc){doc.paid=newPaid;doc.payment_status=newStatus;}
     setSyncStatus('ok');
     filterSaved();
-    toast(newPaid?'Marked as paid ✅':'Marked as unpaid ⏳');
+    toast(doc&&!isEst(doc)?(newPaid?'Paid ✅ Moved to Done':'Not paid ⏳ Moved to Active'):(newPaid?'Marked as paid ✅':'Marked as unpaid ⏳'));
   }catch(e){setSyncStatus('error');toast('Update failed');}
 }
 
@@ -1912,7 +1904,6 @@ async function deleteDoc(id){
     if(currentDocId===id){startDocSession(null);['client-name','client-addr','client-phone','client-email','inv-num'].forEach(x=>document.getElementById(x).value='');items=[];renderItems();}
     putDraft('doc:'+id,null);
     allDocs=allDocs.filter(d=>d.id!==id);
-    document.getElementById('saved-count').textContent=allDocs.length;
     setSyncStatus('ok');filterSaved();toast('Deleted');
   }catch(e){setSyncStatus('error');toast('Delete failed');}
 }
@@ -2934,7 +2925,7 @@ async function convertWOtoInvoice(asked){
   if(d.requester_email)document.getElementById('client-email').value=d.requester_email;
   if(d.requester_phone)document.getElementById('client-phone').value=d.requester_phone;
   // Tag invoice with WO number so it can be found from work order
-  if(d.wo_num)document.getElementById('job-num').value='WO-'+d.wo_num;
+  if(d.wo_num)document.getElementById('job-num').value=/^WO/i.test(d.wo_num)?d.wo_num:'WO-'+d.wo_num;
   if(d.swo_num)document.getElementById('po-num').value='SWO-'+d.swo_num;
   // Store service fee in hidden field for PDF/email use
   setInvFee(d.service_fee);
@@ -8009,10 +8000,10 @@ async function loadJobs(){
     must(sb.from('docs').select('*').order('created_at',{ascending:false})),
     must(sb.from('settings').select('setting_key,setting_value').like('setting_key','job_link_%'))
   ]);
-  allWOs=wos||[];allDocs=docs||[];
+  allWOs=wos||[];allDocs=(docs||[]).map(d=>({...d,job_num:fixJobNum(d.job_num)}));
   jobLinks={};(links||[]).forEach(l=>{jobLinks[l.setting_key.slice(9)]=l.setting_value;});
   jobsLoaded=true;
-  const sc=document.getElementById('saved-count');if(sc)sc.textContent=allDocs.length;
+  savedCount();
 }
 async function refreshJobs(){
   setSyncStatus('syncing');
@@ -8257,7 +8248,7 @@ async function putJobStatus(id,status){
     woLastSnap=JSON.stringify(woSnap());
   }
 }
-function redrawJobs(){renderJobs();if(openJobId)renderJobPage();renderStrips();}
+function redrawJobs(){savedCount();renderJobs();if(openJobId)renderJobPage();renderStrips();}
 async function jobAction(id,fn){
   setSyncStatus('syncing');
   try{
@@ -8694,6 +8685,7 @@ async function loadDoc(id){
   let doc=allDocs.find(d=>d.id===id);
   try{const rows=await must(sb.from('docs').select('*').eq('id',id).limit(1));if(rows[0]){if(doc)Object.assign(doc,rows[0]);else{doc=rows[0];allDocs.unshift(doc);}}}catch(e){setSyncStatus('error');}
   if(!doc){toast('Could not open it. Check your connection.');return;}
+  doc.job_num=fixJobNum(doc.job_num);
   docLoading=true;
   const job=jobForDoc(doc);
   startDocSession(id,job&&job.id);
@@ -9476,6 +9468,50 @@ async function pgSave(){
   finally{btn.disabled=false;}
 }
 window.addEventListener('load',()=>{loadCustomPG();});
+
+// === SAVED LIST: Active and Done ===
+// Done = a paid invoice, or an estimate whose job is finished or in Trash. Anything still owed stays in Active.
+let savedView='active';
+const fixJobNum=s=>String(s||'').replace(/^(?:WO-)+(?=WO-)/i,'');
+function docDone(d){
+  if(!isEst(d))return isPaid(d);
+  const j=jobForDoc(d);return !!j&&jobState(j)!=='current';
+}
+function savedCount(){const sc=document.getElementById('saved-count');if(sc)sc.textContent=allDocs.filter(d=>!docDone(d)).length;}
+function savedHits(){
+  const q=(document.getElementById('saved-search').value||'').toLowerCase().trim();
+  return allDocs.filter(d=>{
+    if(payFilter==='paid'&&(isEst(d)||!isPaid(d)))return false;
+    if(payFilter==='unpaid'&&(isEst(d)||isPaid(d)))return false;
+    if(payFilter==='partial'&&(isEst(d)||d.payment_status!=='partial'))return false;
+    if(!q)return true;
+    const j=jobForDoc(d);
+    return [d.client_name,d.inv_num,d.technician,d.job_num,d.po_num,d.client_addr,j&&j.wo_num,j&&j.requested_by].join(' ').toLowerCase().includes(q);
+  });
+}
+const savedInView=(list,v)=>list.filter(d=>docDone(d)===(v==='done'));
+function setSavedView(v){
+  savedView=v;
+  // Paid lives in Done, and money still owed lives in Active
+  if((v==='active'&&payFilter==='paid')||(v==='done'&&(payFilter==='unpaid'||payFilter==='partial'))){setPayFilter('all');return;}
+  filterSaved();
+}
+function filterSaved(){
+  const list=savedHits(),other=savedView==='done'?'active':'done',name={active:'Active',done:'Done'};
+  const more=savedInView(list,other).length,searching=(document.getElementById('saved-search').value||'').trim();
+  document.getElementById('saved-views').innerHTML=['active','done'].map(v=>`<button onclick="setSavedView('${v}')" class="jobs-view${v===savedView?' on':''}">${name[v]} (${savedInView(list,v).length})</button>`).join('');
+  document.getElementById('saved-hint').textContent=savedView==='done'?'Paid invoices, and estimates whose job is finished or in Trash. Nothing here is deleted.':'Invoices that still need to be paid, and estimates that are still open.';
+  const also=document.getElementById('saved-also');
+  also.innerHTML=searching&&more?`<button class="jobs-also" onclick="setSavedView('${other}')">${more} match${more>1?'es':''} in ${name[other]} →</button>`:'';
+  renderSavedList(savedInView(list,savedView));
+  savedCount();
+}
+function savedJobTag(d){
+  const j=jobsLoaded?jobForDoc(d):null;
+  if(!j)return jobsLoaded?'<div class="saved-job none">Not on a job</div>':'';
+  const st=jobState(j),s=st==='finished'?(j.wo_status==='cancelled'?'Cancelled':'Finished'):st==='trash'?'In Trash':(JOB_STATUS[j.wo_status]||JOB_STATUS.open)[0].replace(/^\S+\s/,'');
+  return `<button type="button" class="saved-job ${st}" onclick="event.stopPropagation();openJob('${jsArg(j.id)}')">📂 ${esc(j.wo_num||'Job')} · ${esc(s)}</button>`;
+}
 </script>
 </body>
 </html>
