@@ -182,6 +182,22 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 .photos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;max-height:none}
 .photo-thumb{aspect-ratio:1;border-radius:8px;overflow:hidden;position:relative;background:#f1f5f9;cursor:pointer}
 .photo-thumb img{width:100%;height:100%;object-fit:cover}
+.walk-rec{display:none;position:fixed;inset:0;background:#0f172a;color:white;z-index:400;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.walk-rec.open{display:flex}
+.walk-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;font-size:15px;font-weight:700}
+.walk-view{flex:1;min-height:0;position:relative;background:black}
+.walk-view video{width:100%;height:100%;object-fit:contain;display:block}
+.walk-flash{position:absolute;inset:0;background:white;opacity:0;pointer-events:none;transition:opacity .25s}
+.walk-level{height:8px;background:#334155}.walk-level div{height:100%;width:0;background:#22c55e}
+.walk-ctl{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.walk-ctl button,.walk-ctl label{border:none;border-radius:12px;min-height:48px;padding:10px;font-size:15px;font-weight:700;font-family:inherit;background:#334155;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center}
+.walk-ctl .wide{grid-column:1/-1}.walk-ctl .snap{background:#1a5fa8;min-height:64px;font-size:18px}.walk-ctl .done{background:#0d7a56}.walk-ctl .stopd{background:#b91c1c}
+.walk-row{display:block;width:100%;text-align:left;border:none;border-top:1px solid #f1f5f9;background:none;padding:11px 0;font-family:inherit;color:inherit;cursor:pointer}
+.walk-wait{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px;font-size:13px;color:#78350f;margin-top:8px}
+.walk-sec{border-top:1px solid #e2e8f0;padding:12px 0}.walk-sec h4{font-size:15px;margin-bottom:5px}.walk-sec p,.walk-sec li{font-size:14px;white-space:pre-line;overflow-wrap:anywhere;line-height:1.5}.walk-sec ul{padding-left:18px}
+.walk-sec textarea,.walk-sec input[type=text]{width:100%;font-family:inherit;font-size:16px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:8px}.walk-sec textarea{min-height:110px}
+.walk-todo{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:14px;cursor:pointer}.walk-todo input{width:22px;height:22px;flex-shrink:0;accent-color:#0d7a56}.walk-todo.did span{text-decoration:line-through;color:#64748b}
+.walk-sec audio{width:100%;margin-top:6px}
 .photo-del{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.6);color:white;border:none;border-radius:999px;width:22px;height:22px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .photo-add{aspect-ratio:1;border-radius:8px;border:2px dashed #cbd5e1;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#94a3b8;font-size:11px;gap:4px}
 .photo-add:active{background:#f1f5f9}
@@ -1267,6 +1283,29 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
     <button class="btn-cancel" style="width:100%;margin-top:10px" onclick="closeWOPG()">Close</button>
   </div>
 </div>
+
+<!-- WALKTHROUGH -->
+<div class="walk-rec" id="walk-rec">
+  <div class="walk-top"><span id="walk-status" role="status">Starting...</span><span id="walk-count">0 photos</span></div>
+  <div class="walk-view"><video id="walk-video" playsinline muted autoplay></video><div class="walk-flash" id="walk-flash"></div></div>
+  <div class="walk-level"><div id="walk-level"></div></div>
+  <div class="walk-ctl">
+    <button class="wide stopd" id="walk-resume" style="display:none" onclick="walkResume()">Microphone stopped. Tap to keep going</button>
+    <button class="wide snap" id="walk-snap" onclick="walkSnap()">📷 Take Photo</button>
+    <label id="walk-phone-cam">Phone Camera<input type="file" id="walk-file" accept="image/*" capture="environment" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    <button id="walk-light" onclick="walkLight()">🔦 Light</button>
+    <button onclick="walkThrowAway()">Throw Away</button>
+    <button class="done" id="walk-done" onclick="walkDone()">✅ Done</button>
+  </div>
+</div>
+<div class="modal-bg" id="walk-modal"><div class="modal"><div id="walk-body"></div></div></div>
+<div class="modal-bg" id="walk-code-modal"><div class="modal">
+  <h3>Walkthrough Passcode</h3>
+  <div class="modal-sub">Type the KPC_WALK_CODE you made in Supabase. You only do this once on each phone.</div>
+  <div class="field"><label for="walk-code">Passcode</label><input type="password" id="walk-code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+  <div id="walk-code-msg" style="font-size:13px;color:#b91c1c;min-height:18px"></div>
+  <div class="modal-btns"><button class="btn btn-new" onclick="walkCodeClose()">Cancel</button><button class="btn btn-save" id="walk-code-save" onclick="walkCodeSave()">Save</button></div>
+</div></div>
 
 <div class="toast" id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -8085,6 +8124,7 @@ async function openJob(id){
   document.getElementById('job-page').style.display='block';
   if(jobsLoaded)renderJobPage();else document.getElementById('job-page').innerHTML='<div class="loading">Loading...</div>';
   window.scrollTo(0,0);
+  loadWalks(id).then(renderWalks).catch(e=>console.error('Walkthroughs',e));
   await refreshJobs();
 }
 function jobLine(label,v){return v?`<div class="job-line"><span>${label}</span><div>${esc(v)}</div></div>`:'';}
@@ -8125,6 +8165,10 @@ function renderJobPage(){
       ${wo.appt_date?`<div style="font-size:13px;margin-top:6px">📅 Appointment: <b>${esc(wo.appt_date)}${wo.appt_time?' · '+esc(wo.appt_time):''}</b></div>`:''}
       <div class="job-btns">${st==='trash'?'':`<button class="job-btn big" onclick="editJobWO('${id}')">✏️ Edit Work Order</button>`}${top}</div>
     </div>
+    <div class="card"><div class="card-title">Walkthroughs</div>
+      ${st==='trash'?'':`<button class="job-btn big green" style="width:100%" onclick="startWalk('${id}')">🎙 Start Walkthrough</button>`}
+      <div id="walk-list" style="margin-top:8px"></div>
+    </div>
     <div class="card"><div class="card-title">Invoices & Estimates</div>
       ${due>0?`<div class="job-due">Still owed: ${money(due)}</div>`:''}
       ${docs.length?inv.map(d=>docRow(d,wo)).join('')+est.map(d=>docRow(d,wo)).join(''):'<p class="jobs-hint">None on this job yet.</p>'}
@@ -8145,6 +8189,7 @@ function renderJobPage(){
     </div>
     ${st==='trash'?`<button class="job-btn big red" style="width:100%" onclick="deleteJobForever('${id}')">Delete Forever</button>`:`<button class="job-btn big red" style="width:100%" onclick="trashJob('${id}')">🗑 Move to Trash</button>`}`;
   c._photos=photos;
+  renderWalks();
 }
 function showJobPhoto(i){
   document.getElementById('img-modal-src').src=document.getElementById('job-page')._photos[i]||'';
@@ -8251,6 +8296,7 @@ async function deleteJobForever(id){
   const wo=allWOs.find(w=>w.id===id);if(!wo||jobState(wo)!=='trash')return;
   if(!confirm('Delete '+jobName(wo)+' ('+(wo.wo_num||'')+') FOREVER?\n\nThis cannot be undone. Its invoices and estimates stay in your Saved list.'))return;
   const ok=await jobAction(id,async()=>{
+    await walkDeleteForJob(id);
     await must(sb.from('work_orders').delete().eq('id',id));
     await sb.from('settings').delete().in('setting_key',['wo_trash_'+id,'wo_extra_'+id]);
     allWOs=allWOs.filter(w=>w.id!==id);
@@ -8767,6 +8813,473 @@ window.addEventListener('load',()=>{
   window.addEventListener('online',()=>{saveRetryAt=0;});
   flushCal();
   loadJobs().then(renderStrips).catch(()=>{});
+});
+
+// === WALKTHROUGH MODULE ===
+// ============================================================
+// Walk a job, talk and take photos. Everything is saved on this phone as it happens,
+// then typed up by the "walkthrough" cloud function and saved as settings row walk_<job id>_<walk id>.
+// ============================================================
+const WALK_MAX_PHOTOS=20,WALK_MAX_SECS=30*60,WALK_DAYS=7;
+const walkEl=id=>document.getElementById(id);
+const walkClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const walkDay=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+
+// ---- Storage on this phone ----
+let _walkDB=null;
+function walkDB(){
+  if(!_walkDB)_walkDB=new Promise((ok,no)=>{
+    const q=indexedDB.open('kpc_walk',1);
+    q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore('w',{keyPath:'id'});['a','p'].forEach(n=>d.createObjectStore(n,{keyPath:'k'}).createIndex('id','id'));};
+    q.onsuccess=()=>ok(q.result);q.onerror=()=>{_walkDB=null;no(q.error);};
+  });
+  return _walkDB;
+}
+async function walkTx(store,mode,fn){
+  const d=await walkDB();
+  return new Promise((ok,no)=>{const t=d.transaction(store,mode);const r=fn(t);t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error||new Error('Phone storage problem'));});
+}
+const walkPut=(store,v)=>walkTx(store,'readwrite',t=>t.objectStore(store).put(v));
+const walkGet=(store,k)=>walkTx(store,'readonly',t=>t.objectStore(store).get(k));
+const walkAll=()=>walkTx('w','readonly',t=>t.objectStore('w').getAll());
+const walkOf=(store,id)=>walkTx(store,'readonly',t=>t.objectStore(store).index('id').getAll(id));
+function walkForget(id){
+  return walkTx(['w','a','p'],'readwrite',t=>{
+    t.objectStore('w').delete(id);
+    ['a','p'].forEach(n=>{const q=t.objectStore(n).index('id').openKeyCursor(IDBKeyRange.only(id));q.onsuccess=()=>{const c=q.result;if(c){t.objectStore(n).delete(c.primaryKey);c.continue();}};});
+  });
+}
+
+// ---- Cloud ----
+async function walkCall(mode,extra){
+  const{data,error}=await sb.functions.invoke('walkthrough',{body:{mode,code:ld('kpc_walk_code',''),...extra}});
+  if(error){
+    let msg=error.message||'Request failed',kind='';
+    if(error.context&&error.context.json){try{const j=await error.context.json();if(j&&j.error){msg=j.error;kind=j.kind||'';}else if(error.context.status===404)msg='The walkthrough function is not in Supabase yet.';}catch(e){}}
+    else{msg='No connection';kind='net';}
+    const err=new Error(msg);err.kind=kind;throw err;
+  }
+  if(data&&data.error)throw new Error(data.error);
+  return data;
+}
+let walkAfterCode=null;
+function walkAskCode(msg,next){
+  walkAfterCode=next||null;walkEl('walk-code').value='';walkEl('walk-code-msg').textContent=msg||'';
+  walkEl('walk-code-modal').classList.add('open');
+}
+function walkCodeClose(){walkEl('walk-code-modal').classList.remove('open');walkEl('walk-code').value='';walkAfterCode=null;}
+async function walkCodeSave(){
+  const v=walkEl('walk-code').value.trim(),btn=walkEl('walk-code-save'),msg=walkEl('walk-code-msg');
+  if(v.length<8){msg.textContent='The passcode is at least 8 characters.';return;}
+  const old=ld('kpc_walk_code','');sv('kpc_walk_code',v);btn.disabled=true;msg.textContent='Checking...';
+  try{
+    const r=await walkCall('check');
+    if(!r.private)alert('Your recordings folder in Supabase can be opened by anyone with the app. Do not record customers yet. Tell Claude: "walk-audio is not private."');
+  }catch(e){
+    if(e.kind!=='net'){sv('kpc_walk_code',old);msg.textContent=e.message;btn.disabled=false;return;}
+  }
+  btn.disabled=false;const next=walkAfterCode;walkCodeClose();toast('Passcode saved ✅');
+  walkWork(true);if(next)next();
+}
+
+// ---- Recording ----
+let wr=null; // the walkthrough being recorded right now
+function walkMime(){return ['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';}
+const walkNow=()=>(Date.now()-wr.s.started)/1000;
+function walkSaveSession(){const s=wr.s;return wr.chain=wr.chain.then(()=>walkPut('w',s)).catch(e=>walkStoreFail(e));}
+function walkStoreFail(e){console.error('Walkthrough save',e);if(wr)wr.fail='This phone could not save: '+(e&&e.message||'storage problem');}
+
+async function startWalk(woId){
+  if(wr)return;
+  const wo=allWOs.find(w=>w.id===woId);if(!wo)return;
+  if(!navigator.mediaDevices||!window.MediaRecorder){alert('This browser cannot record. Open the app on your phone.');return;}
+  if(!ld('kpc_walk_code','')){walkAskCode('',()=>startWalk(woId));return;}
+  let id=Date.now()+'-';crypto.getRandomValues(new Uint8Array(12)).forEach(b=>{id+='abcdefghijklmnopqrstuvwxyz012345'[b%32];});
+  wr={chain:Promise.resolve(),writes:new Set(),photos:0,rec:null,stream:null,peakAll:0,meterOK:false,hidden:0,busy:false,ending:false,
+    s:{id,woId,woNum:wo.wo_num||String(woId),name:jobName(wo),problem:wo.problem_description||'',equipment:[wo.equipment_name,wo.make,wo.model].filter(Boolean).join(', '),started:Date.now(),secs:0,state:'rec',segs:[]}};
+  walkEl('walk-status').textContent='Starting...';walkEl('walk-count').textContent='0 photos';walkEl('walk-resume').style.display='none';
+  walkEl('walk-rec').classList.add('open');document.body.style.overflow='hidden';
+  try{
+    await walkOpenMic();
+    if(!wr)return;
+    wr.s.started=Date.now();walkBeginSeg();await walkSaveSession();
+    if(wr.fail)throw new Error(wr.fail);
+    walkAwake();wr.timer=setInterval(walkTick,100);wr.ear=setInterval(walkHear,50);
+  }catch(e){
+    console.error('Walkthrough start',e);const sid=wr&&wr.s.id;walkTearDown();if(sid)walkForget(sid).catch(()=>{});
+    alert(e.name==='NotAllowedError'?'The microphone is not allowed for this app. Turn it on in your phone\'s Settings, then try again.':'Could not start: '+e.message);
+  }
+}
+async function walkOpenMic(){
+  walkStopTracks();
+  const audio={echoCancellation:true,noiseSuppression:true},video={facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}};
+  let st;
+  try{st=await navigator.mediaDevices.getUserMedia({audio,video});}
+  catch(e){st=await navigator.mediaDevices.getUserMedia({audio});}
+  if(!wr){st.getTracks().forEach(t=>t.stop());return;}
+  wr.stream=st;const cam=st.getVideoTracks()[0],v=walkEl('walk-video');
+  v.srcObject=cam?st:null;if(cam)v.play().catch(()=>{});
+  walkEl('walk-snap').style.display=cam?'':'none';
+  let torch=false;try{torch=!!(cam&&cam.getCapabilities&&cam.getCapabilities().torch);}catch(e){}
+  wr.torch=false;walkEl('walk-light').style.display=torch?'':'none';walkEl('walk-phone-cam').className=torch?'':'wide';
+  walkMeter(st);
+}
+function walkStopTracks(){if(wr&&wr.stream){wr.stream.getTracks().forEach(t=>t.stop());wr.stream=null;}}
+function walkMeter(st){
+  try{
+    if(wr.ac)wr.ac.close().catch(()=>{});
+    const ac=wr.ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{});
+    const an=ac.createAnalyser();an.fftSize=2048;ac.createMediaStreamSource(new MediaStream(st.getAudioTracks())).connect(an);
+    wr.an=an;wr.buf=new Uint8Array(an.fftSize);
+  }catch(e){wr.an=null;}
+}
+// Each piece is its own small recording. Pieces are cut at a pause, so words stay whole and photos line up with the talking.
+function walkBeginSeg(){
+  const mime=walkMime(),s=wr.s,i=s.segs.length,id=s.id,me=wr;let n=0;
+  const rec=new MediaRecorder(new MediaStream(wr.stream.getAudioTracks()),mime?{mimeType:mime,audioBitsPerSecond:48000}:undefined);
+  s.segs.push({from:walkNow(),to:0,mime:rec.mimeType||mime,peak:0});
+  rec.ondataavailable=e=>{
+    if(!e.data||!e.data.size)return;
+    const k=id+'_'+String(i).padStart(3,'0')+'_'+String(n++).padStart(5,'0');me.lastData=Date.now();
+    const w=e.data.arrayBuffer().then(b=>walkPut('a',{k,id,seg:i,b})).catch(walkStoreFail).finally(()=>me.writes.delete(w));me.writes.add(w);
+  };
+  rec.start(2000);wr.rec=rec;wr.lastData=Date.now();wr.quietAt=0;wr.cutSoon=false;
+}
+function walkEndSeg(){
+  const rec=wr.rec,seg=wr.s.segs[wr.s.segs.length-1];
+  if(seg&&!seg.to)seg.to=walkNow();
+  wr.rec=null;
+  return new Promise(ok=>{
+    if(!rec||rec.state==='inactive')return ok();
+    const t=setTimeout(ok,3000);rec.addEventListener('stop',()=>{clearTimeout(t);ok();});
+    try{rec.stop();}catch(e){clearTimeout(t);ok();}
+  });
+}
+function walkTick(){
+  if(!wr||wr.ending||wr.busy||document.hidden)return;
+  const secs=walkNow(),tr=wr.stream&&wr.stream.getAudioTracks()[0],seg=wr.s.segs[wr.s.segs.length-1];
+  const live=tr&&tr.readyState==='live'&&!tr.muted&&wr.rec&&wr.rec.state==='recording'&&Date.now()-wr.lastData<9000;
+  if(wr.fail){walkEl('walk-status').textContent='⚠️ '+wr.fail;return;}
+  if(!live){wr.dead=(wr.dead||0)+1;walkEl('walk-status').textContent='⚠️ Microphone stopped';if(wr.dead===20)walkReopen();return;}
+  wr.dead=0;walkEl('walk-status').textContent='🔴 Recording '+walkClock(secs);
+  const age=secs-seg.from;
+  if((wr.quietAt&&Date.now()-wr.quietAt>350&&(age>15||(wr.cutSoon&&age>4)))||age>45){walkEndSeg();walkBeginSeg();walkSaveSession();}
+  if(secs>WALK_MAX_SECS){toast('30 minutes is the limit. Saving this one.');walkDone();}
+}
+// Listen for pauses 20 times a second
+function walkHear(){
+  if(!wr||!wr.an||wr.busy||wr.ending||document.hidden)return;
+  const seg=wr.s.segs[wr.s.segs.length-1];if(!seg)return;
+  let p=0;wr.an.getByteTimeDomainData(wr.buf);for(const v of wr.buf)p=Math.max(p,Math.abs(v-128));
+  walkEl('walk-level').style.width=Math.min(100,p*2)+'%';
+  seg.peak=Math.max(seg.peak,p);wr.peakAll=Math.max(wr.peakAll*.9995,p);if(p>10)wr.meterOK=true;
+  if(wr.meterOK&&p<Math.max(4,wr.peakAll*.12))wr.quietAt=wr.quietAt||Date.now();else wr.quietAt=0;
+}
+async function walkReopen(){
+  if(!wr||wr.busy||wr.ending)return;
+  wr.busy=true;const me=wr;
+  try{
+    walkEl('walk-status').textContent='Turning the microphone back on...';
+    await walkEndSeg();await walkOpenMic();if(wr!==me)return;
+    walkBeginSeg();walkSaveSession();walkAwake();wr.dead=0;walkEl('walk-resume').style.display='none';
+  }catch(e){if(wr===me){walkEl('walk-status').textContent='⚠️ Microphone stopped';walkEl('walk-resume').style.display='';}}
+  finally{if(wr===me)wr.busy=false;}
+}
+function walkResume(){if(wr)walkReopen();}
+async function walkAwake(){try{if(wr)wr.wake=await navigator.wakeLock.request('screen');}catch(e){}}
+async function walkBack(){ // back from the lock screen, a call or the phone camera
+  if(!wr||wr.busy||wr.ending)return;
+  walkAwake();wr.busy=true;const me=wr;
+  await new Promise(r=>setTimeout(r,1200));if(wr!==me)return;
+  const at=Date.now();await new Promise(r=>setTimeout(r,2800));if(wr!==me)return;
+  wr.busy=false;if(wr.ending)return;
+  const tr=wr.stream&&wr.stream.getAudioTracks()[0];
+  if(!(tr&&tr.readyState==='live'&&!tr.muted&&wr.rec&&wr.rec.state==='recording'&&wr.lastData>at))await walkReopen();
+  else if(walkEl('walk-video').paused)walkEl('walk-video').play().catch(()=>{});
+}
+async function walkLight(){
+  try{wr.torch=!wr.torch;await wr.stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:wr.torch}]});}catch(e){toast('The light is not available');}
+}
+async function walkAddPhoto(blob,at){
+  if(!wr)return;
+  if(wr.photos>=WALK_MAX_PHOTOS){toast('20 photos is the limit for one walkthrough');return;}
+  const n=++wr.photos,id=wr.s.id,me=wr;wr.cutSoon=true;
+  walkEl('walk-count').textContent=n+(n===1?' photo':' photos');
+  const w=blob.arrayBuffer().then(b=>walkPut('p',{k:id+'_'+String(n).padStart(2,'0'),id,n,at,b})).catch(walkStoreFail).finally(()=>me.writes.delete(w));me.writes.add(w);
+}
+function walkSnap(){
+  const v=walkEl('walk-video');if(!wr||!v.videoWidth){toast('The camera is not ready');return;}
+  const at=walkNow(),k=Math.min(1,1920/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');
+  c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  const f=walkEl('walk-flash');f.style.opacity=.8;setTimeout(()=>{f.style.opacity=0;},80);
+  c.toBlob(b=>{if(b)walkAddPhoto(b,at);else toast('That photo did not save. Try again.');},'image/jpeg',.85);
+}
+walkEl('walk-file').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!wr)return;
+  const at=walkNow();
+  try{const b=await peShrink(f,1920,.85);const w=walkAddPhoto(b,at);await w;}catch(x){toast('That photo could not be opened');}
+});
+function walkTearDown(){
+  if(!wr)return;
+  clearInterval(wr.timer);clearInterval(wr.ear);walkStopTracks();try{wr.ac&&wr.ac.close();}catch(e){}try{wr.wake&&wr.wake.release();}catch(e){}
+  walkEl('walk-video').srcObject=null;walkEl('walk-rec').classList.remove('open');document.body.style.overflow='';walkEl('walk-level').style.width='0';wr=null;
+}
+async function walkDone(){
+  if(!wr||wr.ending)return;
+  wr.ending=true;const me=wr,s=wr.s;walkEl('walk-status').textContent='Saving...';walkEl('walk-done').disabled=true;
+  s.secs=walkNow();await walkEndSeg();
+  while(me.writes.size)await Promise.allSettled([...me.writes]);
+  s.state='done';await walkSaveSession();
+  const fail=me.fail;walkEl('walk-done').disabled=false;walkTearDown();
+  if(fail)alert(fail+'. Some of this walkthrough may be missing. Free up space on the phone.');
+  else toast('Walkthrough saved. Typing it up...');
+  await renderWalks();walkWork(true);
+}
+async function walkThrowAway(){
+  if(!wr||wr.ending||!confirm('Throw away this walkthrough? The recording and its photos will be gone.'))return;
+  wr.ending=true;const me=wr,id=wr.s.id;await walkEndSeg();while(me.writes.size)await Promise.allSettled([...me.writes]);await me.chain;
+  walkTearDown();await walkForget(id).catch(()=>{});renderWalks();
+}
+
+// ---- Type it up: works through the queue whenever there is a signal ----
+let walkBusy=false,walkMsg={},walkWait={};
+function walkSay(id,text,bad){walkMsg[id]={text,bad:!!bad};renderWalks();}
+async function walkWork(now){
+  if(walkBusy||navigator.onLine===false)return;
+  walkBusy=true;
+  try{
+    for(const s of await walkAll()){
+      if(wr&&wr.s.id===s.id)continue;
+      if(!now&&(walkWait[s.id]||0)>Date.now())continue;
+      try{await walkTypeUp(s);delete walkMsg[s.id];delete walkWait[s.id];}
+      catch(e){
+        console.error('Walkthrough',e);
+        walkWait[s.id]=Date.now()+(e.kind==='net'?20000:e.kind==='setup'||e.kind==='code'||e.kind==='empty'?3600000:120000);
+        walkSay(s.id,e.kind==='net'?'Waiting for a signal. It is safe on this phone.':e.message,e.kind!=='net');
+        walkMsg[s.id].kind=e.kind;
+      }
+    }
+  }catch(e){console.error(e);}
+  finally{walkBusy=false;renderWalks();}
+}
+const walkErr=(m,k)=>{const e=new Error(m);e.kind=k;return e;};
+function walkB64(blob){return peBlobToB64(blob);}
+// Some phones make recordings the speech service cannot open. Turn those into plain WAV.
+async function walkWav(buf){
+  const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const a=await new C(1,1,16000).decodeAudioData(buf.slice(0)),o=new C(1,Math.max(1,Math.ceil(a.duration*16000)),16000);
+  const src=o.createBufferSource();src.buffer=a;src.connect(o.destination);src.start();
+  const d=(await o.startRendering()).getChannelData(0),out=new DataView(new ArrayBuffer(44+d.length*2));
+  const txt=(p,t)=>{for(let i=0;i<t.length;i++)out.setUint8(p+i,t.charCodeAt(i));};
+  txt(0,'RIFF');out.setUint32(4,36+d.length*2,true);txt(8,'WAVEfmt ');out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,1,true);
+  out.setUint32(24,16000,true);out.setUint32(28,32000,true);out.setUint16(32,2,true);out.setUint16(34,16,true);txt(36,'data');out.setUint32(40,d.length*2,true);
+  for(let i=0;i<d.length;i++)out.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+  return new Blob([out],{type:'audio/wav'});
+}
+async function walkTypeUp(s){
+  if(!ld('kpc_walk_code',''))throw walkErr('This phone needs the walkthrough passcode.','code');
+  const chunks=await walkOf('a',s.id),pics=(await walkOf('p',s.id)).sort((a,b)=>a.n-b.n);
+  const by={};chunks.sort((a,b)=>a.k<b.k?-1:1).forEach(c=>{(by[c.seg]=by[c.seg]||[]).push(c.b);});
+  if(s.state==='rec'){ // the app closed in the middle
+    s.state='done';s.cut=true;
+    s.segs.forEach((g,i)=>{if(!g.to)g.to=g.from+(by[i]||[]).length*2;});
+    s.secs=Math.max(0,...s.segs.map(g=>g.to),...pics.map(p=>p.at));await walkPut('w',s);
+  }
+  const loud=Math.max(0,...s.segs.map(g=>g.peak||0))>15;
+  const todo=s.segs.map((g,i)=>i).filter(i=>by[i]&&s.segs[i].text==null);
+  let n=0;
+  for(const i of todo){
+    const g=s.segs[i];n++;
+    if(loud&&(g.peak||0)<5){g.text='';await walkPut('w',s);continue;}
+    walkSay(s.id,'Typing up what you said... '+n+' of '+todo.length);
+    const mime=(g.mime||'audio/mp4').split(';')[0],blob=new Blob(by[i],{type:mime});
+    let r;
+    try{
+      if(s.wav)throw walkErr('','format');
+      r=await walkCall('audio',{walk:s.id,seg:i,mime,data:await walkB64(blob)});
+    }catch(e){
+      if(e.kind!=='format')throw e;
+      let wav;try{wav=await walkWav(await blob.arrayBuffer());}catch(x){ // nothing playable in this piece
+        if(blob.size<4000){g.text='';await walkPut('w',s);continue;}
+        g.text='(This part of the recording could not be opened.)';await walkPut('w',s);continue;}
+      r=await walkCall('audio',{walk:s.id,seg:i,mime:'audio/wav',data:await walkB64(wav)});s.wav=true;
+    }
+    g.text=r.text||'';await walkPut('w',s);
+  }
+  n=0;
+  for(const p of pics){
+    n++;if(p.url)continue;
+    walkSay(s.id,'Saving photos... '+n+' of '+pics.length);
+    const path='wo-photos/'+s.woNum+'/walk_'+s.id+'_'+String(p.n).padStart(2,'0')+'.jpg';
+    const{error}=await sb.storage.from('wo-photos').upload(path,new Blob([p.b],{type:'image/jpeg'}),{contentType:'image/jpeg',upsert:true});
+    if(error)throw walkErr(/fetch|network|load failed/i.test(error.message||'')?'':'Photo did not upload: '+error.message,/fetch|network|load failed/i.test(error.message||'')?'net':'');
+    p.path=path;p.url=sb.storage.from('wo-photos').getPublicUrl(path).data.publicUrl;await walkPut('p',p);
+  }
+  if(pics.length)await walkPhotosToJob(s.woId,pics.map(p=>({url:p.url,path:p.path})));
+  const talk=s.segs.map(g=>({from:g.from,to:g.to,text:g.text||''})).filter(g=>g.text);
+  if(!talk.length&&!pics.length)throw walkErr('Nothing was heard and there are no photos, so there is nothing to type up.','empty');
+  if(!s.notes){
+    walkSay(s.id,'Writing the job notes...');
+    const photos=[];
+    for(const p of pics)photos.push({n:p.n,at:p.at,data:await walkB64(await peShrink(new Blob([p.b],{type:'image/jpeg'}),1024,.72))});
+    s.notes=(await walkCall('write',{transcript:talk,photos,job:{problem:s.problem,equipment:s.equipment}})).notes;await walkPut('w',s);
+  }
+  const key='walk_'+s.woId+'_'+s.id,rec=walkRecord(s,talk,pics);
+  await walkNet(()=>putSetting(key,rec));
+  walkSaved[key]=rec;await walkForget(s.id);
+  toast('Walkthrough notes are ready ✅');
+}
+async function walkNet(fn){try{return await fn();}catch(e){if(/fetch|network|load failed/i.test(e.message||''))e.kind='net';throw e;}}
+async function walkPhotosToJob(woId,add){
+  await withLock('wo',()=>walkNet(async()=>{
+    const rows=await must(sb.from('work_orders').select('wo_photos').eq('id',woId).limit(1));
+    if(!rows||!rows.length)throw walkErr('This job is no longer in the cloud.','empty');
+    const have=rows[0].wo_photos||[],fresh=add.filter(a=>!have.some(p=>p&&p.path===a.path));
+    if(!fresh.length)return;
+    const list=[...have,...fresh];
+    await must(sb.from('work_orders').update({wo_photos:list}).eq('id',woId));
+    const wo=allWOs.find(w=>w.id===woId);if(wo)wo.wo_photos=list;
+    if(currentWOId===woId){ // the same job is open on the Work Order tab
+      if(woBase)woBase.wo_photos=[...(woBase.wo_photos||[]),...fresh];
+      fresh.forEach(f=>woPhotos.push({...f,localSrc:f.url,uploading:false}));renderWOPhotos();woLastSnap=JSON.stringify(woSnap());
+    }
+  }));
+}
+function walkRecord(s,talk,pics){
+  const r=s.notes||{},used=new Set(),ok=new Set(pics.map(p=>p.n));
+  const sections=(r.sections||[]).map(x=>({title:String(x.title||''),notes:String(x.notes||''),photos:(x.photos||[]).filter(n=>ok.has(n)&&!used.has(n)&&used.add(n))}));
+  const left=pics.map(p=>p.n).filter(n=>!used.has(n));if(left.length)sections.push({title:'Other photos',notes:'',photos:left});
+  return {v:1,id:s.id,wo_id:s.woId,wo_num:s.woNum,started:s.started,secs:Math.round(s.secs),cut:!!s.cut,summary:String(r.summary||''),sections,
+    todo:(r.todo||[]).map(t=>({t:String(t),done:false})),parts:(r.parts||[]).map(p=>({name:String(p.name||''),qty:Number(p.qty)||0})),check:(r.check||[]).map(String),
+    transcript:talk,photos:pics.map(p=>({n:p.n,at:p.at,url:p.url,path:p.path})),
+    audio:{has:s.segs.some(g=>g.text),keep:false,until:Date.now()+WALK_DAYS*86400000}};
+}
+
+// ---- Walkthroughs on the job page ----
+let walkSaved={},walkOpenKey=null,walkEditing=false;
+async function loadWalks(woId){
+  const pre='walk_'+woId+'_';
+  const rows=await must(sb.from('settings').select('setting_key,setting_value').like('setting_key',pre+'%'));
+  Object.keys(walkSaved).forEach(k=>{if(k.startsWith(pre)&&!(walkEditing&&k===walkOpenKey))delete walkSaved[k];});
+  (rows||[]).forEach(r=>{if(r.setting_key.startsWith(pre)&&!(walkEditing&&r.setting_key===walkOpenKey))try{walkSaved[r.setting_key]=JSON.parse(r.setting_value);}catch(e){}});
+}
+async function renderWalks(){
+  const box=walkEl('walk-list');if(!box||!openJobId)return;
+  const job=openJobId;let mine=[];try{mine=(await walkAll()).filter(s=>s.woId===job&&!(wr&&wr.s.id===s.id));}catch(e){}
+  if(openJobId!==job||!walkEl('walk-list'))return;
+  const list=Object.entries(walkSaved).filter(([k])=>k.startsWith('walk_'+job+'_')).sort((a,b)=>b[1].started-a[1].started);
+  const wait=mine.map(s=>{
+    const m=walkMsg[s.id]||{text:navigator.onLine===false?'Waiting for a signal. It is safe on this phone.':'Getting ready to type it up...'},id=jsArg(s.id);
+    return `<div class="walk-wait"><b>Walkthrough, ${walkDay(s.started)}</b><div>${esc(m.text)}</div>${m.bad?`<div class="job-btns">${m.kind==='code'?`<button class="job-btn" onclick="walkAskCode()">Enter Passcode</button>`:`<button class="job-btn" onclick="walkWork(true)">Try Again</button>`}<button class="job-btn red" onclick="walkDrop('${id}')">Delete</button></div>`:''}</div>`;}).join('');
+  const rows=list.map(([k,w])=>{const open=(w.todo||[]).filter(t=>!t.done).length;
+    return `<button class="walk-row" onclick="openWalk('${jsArg(k)}')"><div style="font-size:14px;font-weight:700">🎙 ${walkDay(w.started)}<span class="job-meta" style="font-weight:400"> · ${walkClock(w.secs||0)} · ${(w.photos||[]).length} photos${open?' · '+open+' to do':''}</span></div><div class="job-prob">${esc(w.summary)}</div></button>`;}).join('');
+  walkEl('walk-list').innerHTML=wait+rows||'<p class="jobs-hint">Walk the job, talk, and take photos. The app types up the notes.</p>';
+}
+async function walkDrop(id){
+  if(!confirm('Delete this walkthrough? It has not been typed up yet, and it cannot be brought back.'))return;
+  await walkCall('delete',{walk:id}).catch(()=>{});await walkForget(id);delete walkMsg[id];renderWalks();
+}
+function openWalk(key){walkOpenKey=key;walkEditing=false;walkShow();walkEl('walk-modal').classList.add('open');walkEl('walk-modal').firstElementChild.scrollTop=0;}
+function closeWalk(){
+  if(walkEditing&&!confirm('Close without saving your changes?'))return;
+  walkEditing=false;walkOpenKey=null;walkEl('walk-modal').classList.remove('open');walkEl('walk-body').innerHTML='';
+}
+function walkShow(){
+  const w=walkSaved[walkOpenKey],b=walkEl('walk-body');if(!w){closeWalk();return;}
+  const pic=n=>{const p=(w.photos||[]).find(x=>x.n===n);return p&&/^https?:/.test(p.url||'')?`<div class="photo-thumb" onclick="walkPhoto(${p.n})"><img src="${esc(p.url)}" alt="Photo at ${walkClock(p.at)}" loading="lazy"></div>`:'';};
+  const a=w.audio||{},gone=!a.has||(!a.keep&&Date.now()>a.until);
+  if(walkEditing){
+    b.innerHTML=`<h3>Edit Notes</h3>
+      <div class="walk-sec"><h4>Summary</h4><textarea id="we-sum">${esc(w.summary)}</textarea></div>
+      ${w.sections.map((s,i)=>`<div class="walk-sec"><input type="text" id="we-t${i}" aria-label="Section name" value="${esc(s.title)}"><textarea id="we-n${i}" aria-label="Notes">${esc(s.notes)}</textarea></div>`).join('')}
+      <div class="walk-sec"><h4>To do, one per line</h4><textarea id="we-todo">${esc(w.todo.map(t=>t.t).join('\n'))}</textarea></div>
+      <div class="walk-sec"><h4>Parts, one per line (like: 2 x angle stop)</h4><textarea id="we-parts">${esc(w.parts.map(p=>(p.qty?p.qty+' x ':'')+p.name).join('\n'))}</textarea></div>
+      <div class="modal-btns"><button class="btn btn-new" onclick="walkEditing=false;walkShow()">Cancel</button><button class="btn btn-save" onclick="walkSaveEdit()">Save</button></div>`;
+    return;
+  }
+  b.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h3>Walkthrough, ${walkDay(w.started)}</h3><button class="job-x" aria-label="Close" onclick="closeWalk()">✕</button></div>
+    ${w.cut?'<div class="walk-wait">The app closed during this one, so the end may be missing.</div>':''}
+    <div class="walk-sec" style="border:none"><p>${esc(w.summary)}</p></div>
+    ${w.check.length?`<div class="walk-wait"><b>Double-check these</b><ul style="padding-left:18px">${w.check.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`:''}
+    ${w.sections.map(s=>`<div class="walk-sec"><h4>${esc(s.title)}</h4><p>${esc(s.notes)}</p>${s.photos.length?`<div class="photos-grid">${s.photos.map(pic).join('')}</div>`:''}</div>`).join('')}
+    ${w.todo.length?`<div class="walk-sec"><h4>To Do</h4>${w.todo.map((t,i)=>`<label class="walk-todo${t.done?' did':''}"><input type="checkbox" ${t.done?'checked':''} onchange="walkTick2(${i},this)"><span>${esc(t.t)}</span></label>`).join('')}</div>`:''}
+    ${w.parts.length?`<div class="walk-sec"><h4>Parts</h4><ul>${w.parts.map(p=>`<li>${p.qty?esc(p.qty)+' × ':''}${esc(p.name)}</li>`).join('')}</ul></div>`:''}
+    <div class="walk-sec"><details><summary style="font-size:14px;font-weight:700;cursor:pointer">Everything that was said</summary>${w.transcript.map(l=>`<p style="margin-top:8px"><b>${walkClock(l.from)}</b> ${esc(l.text)}</p>`).join('')||'<p>Nothing was heard.</p>'}</details></div>
+    <div class="walk-sec"><h4>Voice Recording</h4>${gone?`<p>${a.has?'Deleted after '+WALK_DAYS+' days.':'None.'}</p>`:`<p>${a.keep?'🔒 Kept until you delete it.':'Deletes itself after '+walkDay(a.until)+'.'}</p><div id="walk-audio"></div>
+      <div class="job-btns"><button class="job-btn big" onclick="walkPlay()">▶ Listen</button><button class="job-btn big${a.keep?' red':' green'}" onclick="walkKeep(${!a.keep})">${a.keep?'Stop Keeping':'Keep This One'}</button></div>`}</div>
+    <div class="job-btns"><button class="job-btn big" onclick="walkEditing=true;walkShow()">✏️ Edit Notes</button><button class="job-btn big" onclick="walkCopy()">Copy Notes</button></div>
+    <button class="job-btn big red" style="width:100%;margin-top:8px" onclick="walkDelete()">Delete Walkthrough</button>`;
+}
+function walkPhoto(n){const p=walkSaved[walkOpenKey].photos.find(x=>x.n===n);if(!p)return;walkEl('img-modal-src').src=p.url;walkEl('img-modal').classList.add('open');}
+async function walkStore(key,w){
+  setSyncStatus('syncing');
+  try{await putSetting(key,w);walkSaved[key]=w;setSyncStatus('ok');renderWalks();return true;}
+  catch(e){setSyncStatus('error');toast('Not saved: '+e.message);return false;}
+}
+async function walkTick2(i,el){
+  const key=walkOpenKey,w=JSON.parse(JSON.stringify(walkSaved[key]));w.todo[i].done=el.checked;el.disabled=true;
+  if(await walkStore(key,w))el.parentElement.classList.toggle('did',el.checked);else el.checked=!el.checked;
+  el.disabled=false;
+}
+async function walkSaveEdit(){
+  const key=walkOpenKey,w=JSON.parse(JSON.stringify(walkSaved[key])),lines=id=>walkEl(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+  w.summary=walkEl('we-sum').value.trim();
+  w.sections.forEach((s,i)=>{s.title=walkEl('we-t'+i).value.trim();s.notes=walkEl('we-n'+i).value.trim();});
+  w.todo=lines('we-todo').map(t=>({t,done:w.todo.some(o=>o.t===t&&o.done)}));
+  w.parts=lines('we-parts').map(l=>{const m=l.match(/^(\d+(?:\.\d+)?)\s*[x×]\s+(.+)$/i);return m?{qty:+m[1],name:m[2]}:{qty:0,name:l};});
+  if(await walkStore(key,w)){walkEditing=false;walkShow();toast('Saved ✅');}
+}
+function walkCopy(){
+  const w=walkSaved[walkOpenKey],t=['Walkthrough '+walkDay(w.started),w.summary,...w.sections.filter(s=>s.notes).map(s=>s.title+'\n'+s.notes)];
+  if(w.todo.length)t.push('To do\n'+w.todo.map(x=>(x.done?'[x] ':'[ ] ')+x.t).join('\n'));
+  if(w.parts.length)t.push('Parts\n'+w.parts.map(p=>(p.qty?p.qty+' x ':'')+p.name).join('\n'));
+  navigator.clipboard.writeText(t.join('\n\n')).then(()=>toast('Copied ✅')).catch(()=>toast('Could not copy'));
+}
+function walkTrouble(e,again){if(e.kind==='code')walkAskCode(e.message,again);else toast(e.message);}
+async function walkPlay(){
+  const key=walkOpenKey,box=walkEl('walk-audio');box.innerHTML='<p>Opening...</p>';
+  try{
+    const{urls}=await walkCall('play',{walk:walkSaved[key].id});if(walkOpenKey!==key)return;
+    let i=0;box.innerHTML='<audio controls playsinline></audio><div class="job-meta"></div>';
+    const au=box.firstElementChild,go=()=>{au.src=urls[i];box.lastElementChild.textContent='Part '+(i+1)+' of '+urls.length;};
+    au.onended=()=>{if(i<urls.length-1){i++;go();au.play().catch(()=>{});}};go();au.play().catch(()=>{});
+  }catch(e){box.innerHTML='';if(e.kind==='gone'){await walkStore(key,{...walkSaved[key],audio:{...walkSaved[key].audio,keep:false,until:0}});if(walkOpenKey===key)walkShow();}walkTrouble(e,walkPlay);}
+}
+async function walkKeep(on){
+  const key=walkOpenKey,w=walkSaved[key];
+  if(!on&&!confirm('Stop keeping this recording? '+(Date.now()>w.audio.until?'It is past 7 days, so it will be deleted.':'It will be deleted after '+walkDay(w.audio.until)+'.')))return;
+  try{await walkCall('keep',{walk:w.id,keep:on});if(await walkStore(key,{...w,audio:{...w.audio,keep:on}})){if(walkOpenKey===key)walkShow();toast(on?'This recording will be kept 🔒':'It will delete itself');}}
+  catch(e){walkTrouble(e,()=>walkKeep(on));}
+}
+async function walkDelete(){
+  const key=walkOpenKey,w=walkSaved[key];
+  if(!confirm((w.audio.keep?'⚠️ You marked this recording Keep This One.\n\n':'')+'Delete these notes and the recording? This cannot be undone. The photos stay on the job.'))return;
+  try{
+    if(w.audio.has)await walkCall('delete',{walk:w.id});
+    await must(sb.from('settings').delete().eq('setting_key',key));
+    delete walkSaved[key];walkEditing=false;closeWalk();renderWalks();toast('Deleted');
+  }catch(e){walkTrouble(e,walkDelete);}
+}
+// A job deleted forever takes its walkthroughs with it
+async function walkDeleteForJob(woId){
+  await loadWalks(woId);
+  for(const[k,w]of Object.entries(walkSaved).filter(([k])=>k.startsWith('walk_'+woId+'_'))){
+    if(w.audio&&w.audio.has&&(w.audio.keep||Date.now()<w.audio.until))await walkCall('delete',{walk:w.id});
+    await must(sb.from('settings').delete().eq('setting_key',k));delete walkSaved[k];
+  }
+}
+
+document.addEventListener('visibilitychange',()=>{
+  if(!wr)return;
+  if(document.hidden){try{wr.rec&&wr.rec.state==='recording'&&wr.rec.requestData();}catch(e){}walkSaveSession();}
+  else walkBack();
+});
+window.addEventListener('pagehide',()=>{try{wr&&wr.rec&&wr.rec.state==='recording'&&wr.rec.requestData();}catch(e){}});
+window.addEventListener('online',()=>walkWork(true));
+window.addEventListener('load',()=>{
+  setTimeout(()=>walkWork(true),3000);setInterval(()=>walkWork(false),20000);
+  // Once a day, clear out recordings that are past 7 days
+  if(ld('kpc_walk_code','')&&Date.now()-ld('kpc_walk_sweep',0)>86400000)setTimeout(()=>walkCall('check').then(()=>sv('kpc_walk_sweep',Date.now())).catch(()=>{}),8000);
 });
 </script>
 </body>
