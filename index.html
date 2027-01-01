@@ -717,6 +717,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
       <button class="pg-main-btn" style="background:#1a5fa8" onclick="newWO()">＋ New Work Order</button>
       <button class="pg-main-btn" style="background:#7c3aed" onclick="openImportWO()">📋 Import from Warranty Co.</button>
     </div>
+    <button class="pg-main-btn" style="background:#0d7a56" onclick="startWalkWO(this)">🎙 Start Walkthrough</button>
 
     <div class="card">
       <div class="card-title">Work Order Info</div>
@@ -8889,14 +8890,35 @@ const walkNow=()=>(Date.now()-wr.s.started)/1000;
 function walkSaveSession(){const s=wr.s;return wr.chain=wr.chain.then(()=>walkPut('w',s)).catch(e=>walkStoreFail(e));}
 function walkStoreFail(e){console.error('Walkthrough save',e);if(wr)wr.fail='This phone could not save: '+(e&&e.message||'storage problem');}
 
-async function startWalk(woId){
+// From the Work Order tab. A new work order is saved first, so the walkthrough has a job to go on.
+async function startWalkWO(btn){
+  if(wr||btn.disabled)return;
+  if(!ld('kpc_walk_code','')){walkAskCode('',()=>startWalkWO(btn));return;}
+  const had=currentWOId;btn.disabled=true;setSyncStatus('syncing');
+  try{
+    await woPush(true);setSyncStatus('ok');
+    const f=woSnap();await startWalk(currentWOId,{...f,id:currentWOId},!had);
+  }catch(e){
+    setSyncStatus('error');console.error('Walkthrough job',e);
+    alert(had?'Could not save this work order first: '+e.message:'A new job needs a signal before the walkthrough can start. What you typed is kept on this phone.');
+  }finally{btn.disabled=false;renderStrips();}
+}
+// Thrown away before anything was typed: take the empty work order back out
+async function walkUnmake(s){
+  if(!s||!s.made||currentWOId!==s.woId||woHasWork(woSnap()))return;
+  try{
+    await newWO(true);await must(sb.from('work_orders').delete().eq('id',s.woId));
+    const p=ld('kpc_pending_cal',{});delete p[s.woId];sv('kpc_pending_cal',p);allWOs=allWOs.filter(w=>w.id!==s.woId);
+  }catch(e){console.error('Empty work order left behind',e);}
+}
+async function startWalk(woId,given,made){
   if(wr)return;
-  const wo=allWOs.find(w=>w.id===woId);if(!wo)return;
+  const wo=given||allWOs.find(w=>w.id===woId);if(!wo)return;
   if(!navigator.mediaDevices||!window.MediaRecorder){alert('This browser cannot record. Open the app on your phone.');return;}
   if(!ld('kpc_walk_code','')){walkAskCode('',()=>startWalk(woId));return;}
   let id=Date.now()+'-';crypto.getRandomValues(new Uint8Array(12)).forEach(b=>{id+='abcdefghijklmnopqrstuvwxyz012345'[b%32];});
   wr={chain:Promise.resolve(),writes:new Set(),photos:0,rec:null,stream:null,peakAll:0,meterOK:false,hidden:0,busy:false,ending:false,
-    s:{id,woId,woNum:wo.wo_num||String(woId),name:jobName(wo),problem:wo.problem_description||'',equipment:[wo.equipment_name,wo.make,wo.model].filter(Boolean).join(', '),started:Date.now(),secs:0,state:'rec',segs:[]}};
+    s:{id,woId,woNum:wo.wo_num||String(woId),name:jobName(wo),problem:wo.problem_description||'',equipment:[wo.equipment_name,wo.make,wo.model].filter(Boolean).join(', '),started:Date.now(),secs:0,state:'rec',segs:[],made:!!made}};
   walkEl('walk-status').textContent='Starting...';walkEl('walk-count').textContent='0 photos';walkEl('walk-resume').style.display='none';
   walkEl('walk-rec').classList.add('open');document.body.style.overflow='hidden';
   try{
@@ -8906,7 +8928,7 @@ async function startWalk(woId){
     if(wr.fail)throw new Error(wr.fail);
     walkAwake();wr.timer=setInterval(walkTick,100);wr.ear=setInterval(walkHear,50);
   }catch(e){
-    console.error('Walkthrough start',e);const sid=wr&&wr.s.id;walkTearDown();if(sid)walkForget(sid).catch(()=>{});
+    console.error('Walkthrough start',e);const was=wr&&wr.s;walkTearDown();if(was){walkForget(was.id).catch(()=>{});walkUnmake(was);}
     alert(e.name==='NotAllowedError'?'The microphone is not allowed for this app. Turn it on in your phone\'s Settings, then try again.':'Could not start: '+e.message);
   }
 }
@@ -9033,12 +9055,13 @@ async function walkDone(){
   const fail=me.fail;walkEl('walk-done').disabled=false;walkTearDown();
   if(fail)alert(fail+'. Some of this walkthrough may be missing. Free up space on the phone.');
   else toast('Walkthrough saved. Typing it up...');
+  if(openJobId!==s.woId||walkEl('tab-jobs').style.display==='none')openJob(s.woId).catch(e=>console.error(e));
   await renderWalks();walkWork(true);
 }
 async function walkThrowAway(){
   if(!wr||wr.ending||!confirm('Throw away this walkthrough? The recording and its photos will be gone.'))return;
   wr.ending=true;const me=wr,id=wr.s.id;await walkEndSeg();while(me.writes.size)await Promise.allSettled([...me.writes]);await me.chain;
-  walkTearDown();await walkForget(id).catch(()=>{});renderWalks();
+  walkTearDown();await walkForget(id).catch(()=>{});await walkUnmake(me.s);renderWalks();
 }
 
 // ---- Type it up: works through the queue whenever there is a signal ----
@@ -9127,6 +9150,7 @@ async function walkTypeUp(s){
   const key='walk_'+s.woId+'_'+s.id,rec=walkRecord(s,talk,pics);
   await walkNet(()=>putSetting(key,rec));
   walkSaved[key]=rec;await walkForget(s.id);
+  if(openJobId===s.woId)refreshJobs();
   toast('Walkthrough notes are ready ✅');
 }
 async function walkNet(fn){try{return await fn();}catch(e){if(/fetch|network|load failed/i.test(e.message||''))e.kind='net';throw e;}}
@@ -9172,7 +9196,7 @@ async function renderWalks(){
     const m=walkMsg[s.id]||{text:navigator.onLine===false?'Waiting for a signal. It is safe on this phone.':'Getting ready to type it up...'},id=jsArg(s.id);
     return `<div class="walk-wait"><b>Walkthrough, ${walkDay(s.started)}</b><div>${esc(m.text)}</div>${m.bad?`<div class="job-btns">${m.kind==='code'?`<button class="job-btn" onclick="walkAskCode()">Enter Passcode</button>`:`<button class="job-btn" onclick="walkWork(true)">Try Again</button>`}<button class="job-btn red" onclick="walkDrop('${id}')">Delete</button></div>`:''}</div>`;}).join('');
   const rows=list.map(([k,w])=>{const open=(w.todo||[]).filter(t=>!t.done).length;
-    return `<button class="walk-row" onclick="openWalk('${jsArg(k)}')"><div style="font-size:14px;font-weight:700">🎙 ${walkDay(w.started)}<span class="job-meta" style="font-weight:400"> · ${walkClock(w.secs||0)} · ${(w.photos||[]).length} photos${open?' · '+open+' to do':''}</span></div><div class="job-prob">${esc(w.summary)}</div></button>`;}).join('');
+    return `<button class="walk-row" onclick="openWalk('${jsArg(k)}')"><div style="font-size:14px;font-weight:700">🎙 ${walkDay(w.started)}<span class="job-meta" style="font-weight:400"> · ${walkClock(w.secs||0)} · ${(w.photos||[]).length===1?'1 photo':(w.photos||[]).length+' photos'}${open?' · '+open+' to do':''}</span></div><div class="job-prob">${esc(w.summary)}</div></button>`;}).join('');
   walkEl('walk-list').innerHTML=wait+rows||'<p class="jobs-hint">Walk the job, talk, and take photos. The app types up the notes.</p>';
 }
 async function walkDrop(id){
