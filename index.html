@@ -203,6 +203,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 .walk-todo{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:14px;cursor:pointer}.walk-todo input{width:22px;height:22px;flex-shrink:0;accent-color:#0d7a56}.walk-todo.did span{text-decoration:line-through;color:#64748b}
 .walk-sec audio{width:100%;margin-top:6px}
 .pg-hint{border:none;background:none;color:#1a5fa8;font-size:12px;font-weight:700;font-family:inherit;padding:2px 2px 10px;margin-top:-3px;cursor:pointer;text-align:left}
+.rep-pic{position:relative;border:3px solid #0d7a56;border-radius:8px;overflow:hidden;padding:0;background:#e2e8f0;aspect-ratio:1;cursor:pointer}.rep-pic img{width:100%;height:100%;object-fit:cover;display:block}.rep-pic span{position:absolute;left:0;right:0;bottom:0;background:#0d7a56;color:white;font-size:11px;font-weight:700;padding:3px;font-family:inherit}.rep-pic.off{border-color:#94a3b8}.rep-pic.off img{opacity:.3}.rep-pic.off span{background:#475569}
 .photo-del{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.6);color:white;border:none;border-radius:999px;width:22px;height:22px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .photo-add{aspect-ratio:1;border-radius:8px;border:2px dashed #cbd5e1;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#94a3b8;font-size:11px;gap:4px}
 .photo-add:active{background:#f1f5f9}
@@ -1317,6 +1318,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
   <div class="modal-btns"><button class="btn btn-new" onclick="walkCodeClose()">Cancel</button><button class="btn btn-save" id="walk-code-save" onclick="walkCodeSave()">Save</button></div>
 </div></div>
 
+<div class="modal-bg" id="rep-modal"><div class="modal"><div id="rep-body"></div></div></div>
 <div class="modal-bg" id="npg-modal" style="z-index:250"><div class="modal">
   <h3>Add to Price Guide</h3>
   <div class="modal-sub">It will be there for every estimate and invoice from now on, and estimates will use this price.</div>
@@ -9257,6 +9259,8 @@ function walkShow(){
     ${w.cut?'<div class="walk-wait">The app closed during this one, so the end may be missing.</div>':''}
     <div class="walk-sec" style="border:none"><p>${esc(w.summary)}</p></div>
     <button class="job-btn big green" style="width:100%;margin-bottom:8px" onclick="walkEstimate()">📋 Make Estimate</button>
+    <button class="job-btn big" style="width:100%;margin-bottom:8px" onclick="openReport()">📤 Customer Report</button>
+    ${w.shared?`<p class="job-meta" style="margin-bottom:8px">Report last shared ${walkDay(w.shared)}</p>`:''}
     ${w.check.length?`<div class="walk-wait"><b>Double-check these</b><ul style="padding-left:18px">${w.check.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`:''}
     ${w.sections.map(s=>`<div class="walk-sec"><h4>${esc(s.title)}</h4><p>${esc(s.notes)}</p>${s.photos.length?`<div class="photos-grid">${s.photos.map(pic).join('')}</div>`:''}</div>`).join('')}
     ${w.todo.length?`<div class="walk-sec"><h4>To Do</h4>${w.todo.map((t,i)=>`<label class="walk-todo${t.done?' did':''}"><input type="checkbox" ${t.done?'checked':''} onchange="walkTick2(${i},this)"><span>${esc(t.t)}</span></label>`).join('')}</div>`:''}
@@ -9284,6 +9288,7 @@ async function walkSaveEdit(){
   w.sections.forEach((s,i)=>{s.title=walkEl('we-t'+i).value.trim();s.notes=walkEl('we-n'+i).value.trim();});
   w.todo=lines('we-todo').map(t=>({t,done:w.todo.some(o=>o.t===t&&o.done)}));
   w.parts=lines('we-parts').map(l=>{const m=l.match(/^(\d+(?:\.\d+)?)\s*[x×]\s+(.+)$/i);return m?{qty:+m[1],name:m[2]}:{qty:0,name:l};});
+  if(w.report)w.reportOld=true;
   if(await walkStore(key,w)){walkEditing=false;walkShow();toast('Saved ✅');}
 }
 function walkCopy(){
@@ -9414,6 +9419,164 @@ function walkFixEstimate(r){
   });
   setTimeout(()=>walkEl('pe-results').scrollIntoView({behavior:'smooth',block:'start'}),100);
   return r;
+}
+
+// ---- Customer report from a walkthrough ----
+// He checks and edits it first. Nothing goes out until he taps Send and picks where.
+let rep=null; // {key, r: what the report says, pdf, file}
+function repFresh(w){
+  const wo=allWOs.find(x=>x.id===w.wo_id)||{};
+  return {name:wo.requested_by||'',addr:String(wo.address||wo.department||'').trim(),title:'Job Report',summary:w.summary||'',
+    sections:w.sections.map(s=>({on:true,title:s.title,notes:s.notes,photos:s.photos.map(n=>({n,on:true}))})),
+    workOn:w.todo.some(t=>!t.done),work:w.todo.filter(t=>!t.done).map(t=>t.t).join('\n'),
+    partsOn:false,parts:w.parts.map(p=>(p.qty?p.qty+' x ':'')+p.name).join('\n'),close:'Questions? Call us at '+getBiz().phone+'.'};
+}
+function openReport(){
+  const key=walkOpenKey,w=walkSaved[key];if(!w)return;
+  closeWalk();rep={key,r:w.report?JSON.parse(JSON.stringify(w.report)):repFresh(w)};
+  const wo=allWOs.find(x=>x.id===w.wo_id)||{};
+  if(!rep.r.name)rep.r.name=wo.requested_by||'';
+  if(!rep.r.addr)rep.r.addr=String(wo.address||wo.department||'').trim();
+  repShow();walkEl('rep-modal').classList.add('open');walkEl('rep-modal').firstElementChild.scrollTop=0;
+}
+function closeReport(back){
+  const key=rep&&rep.key;rep=null;walkEl('rep-modal').classList.remove('open');walkEl('rep-body').innerHTML='';
+  if(back&&walkSaved[key])openWalk(key);
+}
+function repStartOver(){
+  if(!confirm('Start the report over from the walkthrough notes? Changes you made to the report will be gone.'))return;
+  rep.r=repFresh(walkSaved[rep.key]);repShow();
+}
+function repShow(){
+  const w=walkSaved[rep.key],r=rep.r,area=(id,v,h)=>`<textarea id="${id}" oninput="repRead()" style="min-height:${h}px">${esc(v)}</textarea>`;
+  const check=(id,on,label)=>`<label class="walk-todo" style="font-weight:700"><input type="checkbox" id="${id}" ${on?'checked':''} onchange="repRead();repShow()"><span>${label}</span></label>`;
+  walkEl('rep-body').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h3>📤 Customer Report</h3><button class="job-x" aria-label="Close" onclick="repRead();closeReport(true)">✕</button></div>
+    <div class="modal-sub">Check it over first. Uncheck anything the customer should not see, and tap a photo to leave it out. Changes here do not change your job notes.</div>
+    ${w.report&&w.reportOld?'<div class="walk-wait">You changed the job notes after making this report. To use the new notes, tap Start Over From Notes at the bottom.</div>':''}
+    ${w.check.length?`<div class="walk-wait"><b>Double-check these before you send it. They are not in the report.</b><ul style="padding-left:18px">${w.check.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`:''}
+    <div class="walk-sec" style="border:none"><h4>Customer</h4><input type="text" id="rep-name" aria-label="Customer name" placeholder="Customer name" oninput="repRead()" value="${esc(r.name)}">${area('rep-addr',r.addr,56)}</div>
+    <div class="walk-sec"><h4>Summary</h4>${area('rep-sum',r.summary,90)}</div>
+    ${r.sections.map((s,i)=>`<div class="walk-sec">${check('rep-on'+i,s.on,esc(s.title||'Section '+(i+1)))}${s.on?`<input type="text" id="rep-t${i}" aria-label="Section name" oninput="repRead()" value="${esc(s.title)}">${area('rep-n'+i,s.notes,90)}
+      ${s.photos.length?`<div class="photos-grid">${s.photos.map((p,j)=>{const f=w.photos.find(x=>x.n===p.n);return f&&/^https?:/.test(f.url||'')?`<button type="button" class="rep-pic${p.on?'':' off'}" aria-pressed="${p.on}" onclick="repPic(${i},${j})"><img src="${esc(f.url)}" alt="Photo ${p.n}" loading="lazy"><span>${p.on?'✓ In':'Left out'}</span></button>`:'';}).join('')}</div>`:''}`:''}</div>`).join('')}
+    <div class="walk-sec">${check('rep-workon',r.workOn,'Recommended work (your to-do list)')}${r.workOn?area('rep-work',r.work,90):''}</div>
+    <div class="walk-sec">${check('rep-partson',r.partsOn,'Parts list')}${r.partsOn?area('rep-parts',r.parts,70):''}</div>
+    <div class="walk-sec"><h4>Closing line</h4>${area('rep-close',r.close,56)}</div>
+    <div id="rep-warn"></div><div id="rep-out"></div>
+    <button class="job-btn big" style="width:100%;margin-top:8px" onclick="repStartOver()">Start Over From Notes</button>`;
+  repOut();
+}
+function repRead(){
+  if(!rep||!walkEl('rep-sum'))return;
+  const r=rep.r,v=(id,old)=>{const e=walkEl(id);return e?e.value:old;},c=(id,old)=>{const e=walkEl(id);return e?e.checked:old;};
+  const was=JSON.stringify(r);
+  r.name=v('rep-name',r.name);r.addr=v('rep-addr',r.addr);r.summary=v('rep-sum',r.summary);r.close=v('rep-close',r.close);
+  r.sections.forEach((s,i)=>{s.on=c('rep-on'+i,s.on);s.title=v('rep-t'+i,s.title);s.notes=v('rep-n'+i,s.notes);});
+  r.workOn=c('rep-workon',r.workOn);r.work=v('rep-work',r.work);r.partsOn=c('rep-partson',r.partsOn);r.parts=v('rep-parts',r.parts);
+  if(JSON.stringify(r)!==was)repStale();
+}
+function repStale(){rep.file=null;rep.pdf=null;repOut();}
+function repPic(i,j){repRead();const p=rep.r.sections[i].photos[j];p.on=!p.on;rep.file=null;rep.pdf=null;const top=walkEl('rep-modal').firstElementChild.scrollTop;repShow();walkEl('rep-modal').firstElementChild.scrollTop=top;}
+function repText(){const r=rep.r;return [r.summary,r.close,...r.sections.filter(s=>s.on).map(s=>s.title+' '+s.notes),r.workOn?r.work:'',r.partsOn?r.parts:''].join('\n');}
+function repOut(){
+  const out=walkEl('rep-out'),warn=walkEl('rep-warn');if(!out)return;
+  warn.innerHTML=/\$\s?\d|\b\d[\d,.]*\s?(dollars|bucks)\b/i.test(repText())?'<div class="walk-wait">⚠️ There is a price in this report. Take it out if the customer should not see it.</div>':'';
+  if(!rep.file){out.innerHTML='<button class="job-btn big green" style="width:100%;margin-top:8px" id="rep-make" onclick="repMake()">Make the Report</button>';return;}
+  const wo=allWOs.find(x=>x.id===walkSaved[rep.key].wo_id)||{};
+  const line=(l,t)=>t?`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;margin-top:6px"><span style="overflow-wrap:anywhere">${l}: <b>${esc(t)}</b></span><button class="job-btn" data-t="${esc(t)}" onclick="repCopy(this.dataset.t)">Copy</button></div>`:'';
+  out.innerHTML=`<div class="walk-sec"><h4>✅ Report is ready (${rep.pages} page${rep.pages===1?'':'s'})</h4>${rep.missed?`<div class="walk-wait">${rep.missed} photo${rep.missed>1?'s':''} could not be loaded and ${rep.missed>1?'are':'is'} not in it. Check your signal and make it again.</div>`:''}
+    ${line('Email',wo.requester_email)}${line('Phone',wo.requester_phone)}
+    <div class="job-btns"><button class="job-btn big" onclick="repSavePDF()">⬇ Save to Look At</button><button class="job-btn big green" onclick="repSend()">📤 Send It</button></div></div>`;
+}
+function repCopy(t){navigator.clipboard.writeText(t).then(()=>toast('Copied ✅')).catch(()=>toast('Could not copy'));}
+// The PDF's built-in letters only cover plain characters
+function repPlain(t){
+  return String(t||'').replace(/[\u2018\u2019\u201B\u2032]/g,"'").replace(/[\u201C\u201D\u2033]/g,'"').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\u2026/g,'...').replace(/\u00D7/g,'x').replace(/[\u2022\u25CF]/g,'-')
+    .replace(/\u215B/g,' 1/8').replace(/\u215C/g,' 3/8').replace(/\u215D/g,' 5/8').replace(/\u215E/g,' 7/8').replace(/[\u00A0\u2000-\u200A\u202F]/g,' ').replace(/[^\n\x20-\x7E\u00A1-\u00FF]/g,'').replace(/[ \t]+/g,' ').trim();
+}
+async function repImage(url){
+  const res=await fetch(url);if(!res.ok)throw new Error('Photo '+res.status);
+  const src=URL.createObjectURL(await res.blob());
+  try{
+    const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('Photo'));im.src=src;});
+    const k=Math.min(1,1100/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    return {data:c.toDataURL('image/jpeg',.78),w:c.width,h:c.height};
+  }finally{URL.revokeObjectURL(src);}
+}
+function repBuild(r,w,wo,pics){
+  const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter',compress:true}),b=getBiz();
+  const lm=50,pw=512,R=lm+pw,ac=[26,95,168],bg=[240,246,255],bottom=704;let y=0,num=0;
+  const font=(st,sz,col)=>{doc.setFont('helvetica',st);doc.setFontSize(sz);doc.setTextColor(...col);};
+  const page=()=>{doc.addPage();doc.setFillColor(...ac);doc.rect(0,0,612,6,'F');y=48;};
+  const need=h=>{if(y+h>bottom)page();};
+  doc.setFillColor(...bg);doc.rect(0,0,612,126,'F');doc.setFillColor(...ac);doc.rect(0,0,6,126,'F');
+  try{doc.addImage(currentLogoSrc,'JPEG',lm,34,88,70);}catch(e){}
+  font('bold',19,ac);doc.text(repPlain(b.name),150,58);
+  font('normal',9,[90,90,90]);doc.text(repPlain(b.phone+(b.email?'  |  '+b.email:'')),150,73);
+  if(b.addr1)doc.text(repPlain(b.addr1),150,85);
+  font('bold',9,[90,90,90]);doc.text(repPlain('License: '+b.lic),150,b.addr1?97:85);
+  font('bold',20,ac);doc.text('JOB REPORT',R,58,{align:'right'});
+  font('normal',9.5,[80,80,80]);doc.text(walkDay(w.started),R,74,{align:'right'});if(wo.wo_num)doc.text('Job '+repPlain(wo.wo_num),R,87,{align:'right'});
+  y=150;
+  if(repPlain(r.name)||repPlain(r.addr)){
+    font('normal',8,[120,120,120]);doc.text('PREPARED FOR',lm,y);y+=15;
+    if(repPlain(r.name)){font('bold',13,[30,30,30]);doc.text(repPlain(r.name),lm,y);y+=14;}
+    font('normal',10,[80,80,80]);doc.splitTextToSize(repPlain(r.addr),pw).forEach(l=>{doc.text(l,lm,y);y+=13;});y+=12;
+  }
+  const para=t=>{font('normal',11,[40,40,40]);repPlain(t).split('\n').forEach(p=>doc.splitTextToSize(p,pw).forEach(l=>{need(15);font('normal',11,[40,40,40]);doc.text(l,lm,y);y+=15;}));};
+  const bullets=t=>repPlain(t).split('\n').map(x=>x.replace(/^[-*]\s*/,'').trim()).filter(Boolean).forEach(p=>{
+    font('normal',11,[40,40,40]);doc.splitTextToSize(p,pw-14).forEach((l,i)=>{need(15);font('normal',11,[40,40,40]);if(!i){doc.setFillColor(...ac);doc.circle(lm+3,y-3.5,1.8,'F');}doc.text(l,lm+14,y);y+=15;});y+=2;});
+  const head=(t,after)=>{need(30+after);y+=6;font('bold',13,ac);doc.splitTextToSize(repPlain(t),pw).forEach(l=>{doc.text(l,lm,y);y+=16;});doc.setDrawColor(200,215,230);doc.line(lm,y-9,R,y-9);y+=8;};
+  if(repPlain(r.summary)){head('Summary',30);para(r.summary);y+=8;}
+  r.sections.filter(s=>s.on).forEach(s=>{
+    const show=s.photos.filter(p=>p.on&&pics[p.n]);if(!repPlain(s.notes)&&!show.length)return;
+    const cw=(pw-14)/2,size=p=>{const i=pics[p.n],k=Math.min(cw/i.w,210/i.h);return{w:i.w*k,h:i.h*k,i};};
+    head(s.title||'Notes',repPlain(s.notes)?30:Math.max(...show.slice(0,2).map(p=>size(p).h))+18);
+    bullets(s.notes);if(show.length)y+=4;
+    for(let a=0;a<show.length;a+=2){
+      const row=show.slice(a,a+2).map(size),h=Math.max(...row.map(x=>x.h));need(h+22);
+      row.forEach((x,j)=>{const left=lm+j*(cw+14);doc.addImage(x.i.data,'JPEG',left,y,x.w,x.h);font('normal',8.5,[110,110,110]);doc.text('Photo '+(++num),left,y+x.h+11);});y+=h+24;
+    }
+    y+=6;
+  });
+  if(r.workOn&&repPlain(r.work)){head('Recommended Work',20);bullets(r.work);y+=6;}
+  if(r.partsOn&&repPlain(r.parts)){head('Parts',20);bullets(r.parts);y+=6;}
+  if(repPlain(r.close)){need(30);y+=6;para(r.close);}
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){
+    doc.setPage(i);doc.setDrawColor(200,215,230);doc.line(lm,730,R,730);
+    font('bold',8,ac);doc.text(repPlain(b.foot),306,743,{align:'center'});
+    font('normal',7.5,[110,110,110]);doc.text('Texas State Board of Plumbing Examiners  -  7915 Cameron Road, Austin, Texas 78754  -  (800) 845-6584',306,754,{align:'center'});
+    doc.text('Page '+i+' of '+n,R,766,{align:'right'});
+  }
+  return doc;
+}
+async function repMake(){
+  repRead();const me=rep,w=walkSaved[me.key],wo=allWOs.find(x=>x.id===w.wo_id)||{},btn=walkEl('rep-make');
+  if(!window.jspdf){toast('The PDF maker did not load. Check your signal and reopen the app.');return;}
+  btn.disabled=true;
+  const want=me.r.sections.filter(s=>s.on).flatMap(s=>s.photos.filter(p=>p.on).map(p=>p.n)),pics={};let missed=0,i=0;
+  const before=JSON.stringify(me.r);
+  for(const n of want){
+    btn.textContent='Adding photos... '+(++i)+' of '+want.length;
+    const f=w.photos.find(x=>x.n===n);try{pics[n]=await repImage(f.url);}catch(e){missed++;console.error(e);}
+    if(rep!==me)return;
+  }
+  if(JSON.stringify(me.r)!==before){repOut();toast('The report changed. Make it again.');return;}
+  try{
+    const pdf=repBuild(me.r,w,wo,pics),name='KPC-Report-'+(String(wo.wo_num||'Job').replace(/[^\w-]/g,'')||'Job')+'.pdf';
+    me.pdf=pdf;me.pages=pdf.getNumberOfPages();me.missed=missed;me.file=new File([pdf.output('blob')],name,{type:'application/pdf'});
+  }catch(e){console.error('Report',e);repOut();alert('The report could not be made: '+e.message);return;}
+  repOut();walkEl('rep-out').scrollIntoView({block:'end',behavior:'smooth'});
+  const keep={...walkSaved[me.key],report:JSON.parse(JSON.stringify(me.r)),reportOld:false};walkSaved[me.key]=keep;walkStore(me.key,keep); // so it can be sent again later
+}
+function repSavePDF(){rep.pdf.save(rep.file.name);}
+async function repSend(){
+  const me=rep,key=me.key;
+  if(!(navigator.canShare&&navigator.canShare({files:[me.file]}))){me.pdf.save(me.file.name);toast('PDF saved. Attach it to an email or text.');return;}
+  try{await navigator.share({files:[me.file],title:'Job report from '+getBiz().name});}
+  catch(e){if(e.name!=='AbortError'){me.pdf.save(me.file.name);toast('PDF saved. Attach it to an email or text.');}return;}
+  toast('Report shared ✅');walkStore(key,{...walkSaved[key],shared:Date.now()});
 }
 
 // ---- Add a line to the price guide from an estimate or invoice ----
