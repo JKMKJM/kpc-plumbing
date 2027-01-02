@@ -184,6 +184,9 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 .photos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;max-height:none}
 .photo-thumb{aspect-ratio:1;border-radius:8px;overflow:hidden;position:relative;background:#f1f5f9;cursor:pointer}
 .photo-thumb img{width:100%;height:100%;object-fit:cover}
+.row>.field{min-width:0}
+.field input[type=date],.field input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:39px;box-sizing:border-box;text-align:left}
+.field input::-webkit-date-and-time-value{text-align:left}
 .walk-rec{display:none;position:fixed;inset:0;background:#0f172a;color:white;z-index:400;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .walk-rec.open{display:flex}
 .walk-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;font-size:15px;font-weight:700}
@@ -802,7 +805,7 @@ a[href^="tel"]{cursor:pointer;-webkit-touch-callout:default}
 
     <div class="card">
       <div class="card-title">Problem Description</div>
-      <div class="field"><textarea id="wo-problem" placeholder="Describe the issue in detail..." style="min-height:90px"></textarea></div>
+      <div class="field"><textarea id="wo-problem" placeholder="Describe the issue in detail..." style="min-height:130px;field-sizing:content"></textarea></div>
     </div>
 
     <div class="card">
@@ -3075,7 +3078,7 @@ function exportWOPDF(){
 
   y=section('LOCATION',[
     ['Building/Site',d.building],['Room/Area',d.room],
-    ['Floor',d.floor],['Address',(d.address||'').replace(/([A-Z]{2}\s+\d{5})/,',$1').replace(/(\d+)(\s*)(ORANGE|BEAUMONT|PORT ARTHUR|HOUSTON)/i,'$1, $3')]
+    ['Floor',d.floor],['Address',(d.address||'').replace(/,?\s+([A-Z]{2}),?\s+(\d{5})/,', $1 $2').replace(/(\d+)\s*(ORANGE|BEAUMONT|PORT ARTHUR|HOUSTON)/i,'$1, $2')]
   ],y);
 
   y=section('EQUIPMENT / ASSET DETAILS',[
@@ -3356,123 +3359,106 @@ function openImportWO(){
 }
 function closeImportWO(){document.getElementById('import-wo-modal').classList.remove('open');}
 
+// Reads a pasted warranty order. Finds every label first, then takes the text between labels,
+// so it works the same on one long line or on separate lines.
+function readWarranty(raw){
+  const text=String(raw||'').replace(/\r\n?/g,'\n').replace(/[\u200b-\u200d\ufeff]/g,'').replace(/[\u00a0\t]/g,' ').replace(/[\u2010-\u2015]/g,'-').replace(/<https?:[^>]*>/g,' ');
+  const L=[
+    ['cust',/Customer\s+Information\s*:?|(?:^|\n)[ ]*Customer\s*:/gi],
+    ['skip',/(?:SWO|Claim|Vendor)\s+Information\s*:?/gi],
+    ['swo',/SWO\s*(?:#|No\.?|Number)?\s*[:\-]?\s*#?\s*(?=\d{5})|Claim\s*(?:Number|#)\s*[:\-]?\s*#?\s*:?\s*(?=\d{5})/gi],
+    ['fee',/Service\s+(?:Call\s+)?Fee\s*[:\-]?/gi],
+    ['skip',/Authorization\s+Limit\s*[:\-]?/gi],
+    ['appt',/(?:Appointment|Appopintment)(?:\s+Date)?\s*(?:[:\-]|(?=\d{1,2}\/\d))/gi],
+    ['time',/Time\s*Slot\s*[:\-]?/gi],
+    ['system',/System(?:\s+Type)?\s*:/gi],
+    ['issue',/Issue\s+Reported\s*:?|(?:Issue|Problem)(?:\s+Description)?\s*:/gi],
+    ['last',/Last\s+Time\s+Working\s*[:\-]?/gi],
+    ['best',/Best\s+(?:Phone|Number|Contact)(?:\s+Number)?\s*[:\-]?/gi],
+    ['skip',/Vendor\s+Phone\s*:?|(?:^|\n)[ ]*Vendor[ ]*(?=\n|:)|(?:^|\n)[ ]*Location[ ]*(?=\n)/gi],
+    ['phone',/(?:(?:Home|Cell|Mobile|Work|Alt(?:ernate)?|Customer)\s+)?(?:Phone|Tel)(?:\s+Number)?\s*:/gi],
+    ['email',/E-?mail(?:\s+Address)?\s*:/gi],
+    ['notes',/(?:More|Customer|Other)\s+Notes\s*[:\-]/gi],
+    ['skip',/(?:^|\n)[ ]*(?:Accounting|Tasks|CONFIRM|SUBMIT DIAGNOSIS|Our Network)[ ]*(?=\n|$)|Accounting\s+(?=Diagnosis\s*\()|(?:Diagnosis|Additional\s+Notes)\s*\(\d+\)|To change this appointment|Hello [^\n,]{1,60},\s*\n/gi]
+  ];
+  let hits=[];
+  L.forEach(([k,rx])=>{for(const m of text.matchAll(rx))hits.push({k,at:m.index,end:m.index+m[0].length});});
+  hits.sort((a,b)=>a.at-b.at||b.end-a.end);
+  const use=[];hits.forEach(h=>{const p=use[use.length-1];if(!p||h.at>=p.end)use.push(h);});
+  const got={};use.forEach((h,i)=>{const v=text.slice(h.end,use[i+1]?use[i+1].at:text.length).trim();if(h.k!=='skip'&&v)(got[h.k]=got[h.k]||[]).push(v);});
+  const all=k=>got[k]||[],one=k=>all(k)[0]||'';
+  const tidy=s=>s.replace(/[ ]+/g,' ').replace(/ ?\n ?/g,'\n').replace(/\n{2,}/g,'\n').trim();
+  const out={};
+
+  // Customer name and address: the name is everything before the house number
+  const cust=one('cust')||text,ad=cust.match(/\b(\d+[A-Z]?\s+[^\n]*(?:\n[^\n]*){0,2}?\b(?:TX|Texas|LA|Louisiana)\b[,.\s]*\d{5})(?:-\d{4})?/i)||cust.match(/\b(\d+[A-Z]?\s+[^\n]*(?:\n[^\n]*){0,2}?,\s*[A-Z]{2}[,.\s]*\d{5})(?:-\d{4})?/);
+  if(ad)out.address=ad[1].replace(/,?\s*\n\s*/g,', ').replace(/\s+/g,' ').replace(/(\d)([A-Z]{3,})/g,'$1 $2').replace(/,?\s+([A-Z]{2}|Texas|Louisiana)[,.\s]*(\d{5})$/i,', $1 $2').trim();
+  if(one('cust')){const n=(ad?cust.slice(0,ad.index):cust.split('\n')[0]).replace(/^\s*Name\s*:/i,'').split('\n').map(x=>x.trim()).filter(Boolean)[0]||'';if(n.length<=60)out.customer_name=n.replace(/[,\-:\s]+$/,'');}
+
+  const em=text.match(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9\-]+(?:\.[a-zA-Z0-9\-]+)*\.[a-zA-Z]{2,}/g)||[];
+  const e=(one('email').match(/\S+@\S+\.\w+/)||cust!==text&&cust.match(/\S+@\S+\.\w+/)||[])[0]||em.find(x=>!/relyhome|choicehome|hotmail\.com>/i.test(x));if(e)out.email=e.replace(/[,;.]$/,'');
+  const num=s=>{const m=s.match(/(?:\+?1[\s.\-]?)?\(?(\d{3})\)?[\s.\-]?(\d{3})[\s.\-]?(\d{4})(?!\d)/);return m?'('+m[1]+') '+m[2]+'-'+m[3]:'';};
+  const after=cust!==text?cust.slice(ad?ad.index+ad[0].length:0):'';
+  out.phone=[...all('phone'),after,...all('best')].map(num).find(Boolean)||'';
+  const best=all('best').map(num).find(Boolean)||'';
+  const sw=one('swo').match(/^\d+/);if(sw)out.swo_num=sw[0];
+  const fee=one('fee').match(/^\$?\s*(\d[\d,]*(?:\.\d{1,2})?)/);if(fee)out.service_fee=fee[1].replace(/,/g,'');
+
+  // Dates: 06/05/2026, 2026-06-05 or Tuesday December 29th, 2026
+  const day=s=>{
+    const M='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');let m,y,mo,d;
+    if((m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/)))[y,mo,d]=[m[1],m[2],m[3]];
+    else if((m=s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2}|\d{2}(?!\d))/)))[y,mo,d]=[m[3].length===2?'20'+m[3]:m[3],m[1],m[2]];
+    else if((m=s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(20\d{2})/i)))[y,mo,d]=[m[3],M.indexOf(m[1].toLowerCase())+1,m[2]];
+    if(!m||mo<1||mo>12||d<1||d>31)return null;
+    return{iso:y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'),rest:s.slice(m.index+m[0].length)};
+  };
+  const slot=s=>{
+    const m=s.match(/(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?(?:m\b\.?)?\s*(?:-|to)\s*(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?(?:m\b)?/i);
+    const h=(n,x)=>{n=+n;if(x){x=x.toLowerCase();if(x==='p'&&n<12)n+=12;if(x==='a'&&n===12)n=0;}return n;},f=(n,q)=>String(n).padStart(2,'0')+':'+(q||'00');
+    if(m){let b=h(m[4],m[6]),a=h(m[1],m[3]);if(!m[3]&&m[6]&&a<12&&b>=12&&a+12<=b)a+=12;if(a<24&&b<24)return f(a,m[2])+'-'+f(b,m[5]);}
+    const o=s.match(/(\d{1,2}):(\d{2})\s*([ap])?/i);return o&&h(o[1],o[3])<24?f(h(o[1],o[3]),o[2]):'';
+  };
+  const ap=all('appt').map(day).find(Boolean);if(ap)out.appt_date=ap.iso;
+  out.appt_time=slot(one('time'))||(ap?slot(ap.rest):'');
+
+  // "Issue: Plumbing System" is only the type. Every other issue and the notes are the problem.
+  const kind=s=>/^(?:plumbing|drain|sewer|water heater|hvac|electrical)\s*(?:system|stoppage)?[.\s]*$/i.test(s);
+  const issues=all('issue').map(tidy);
+  out.system_type=tidy(one('system')).split('\n')[0]||issues.find(kind)||'';
+  const prob=[];[...issues.filter(x=>!kind(x)),...all('notes').map(tidy)].forEach(x=>{if(!prob.some(p=>p.toLowerCase().includes(x.toLowerCase())))prob.push(x);});
+  if(!prob.length&&out.system_type)prob.push(out.system_type);
+  if(prob.length){
+    const lw=day(one('last')),lt=tidy(one('last')).split('\n')[0];
+    if(lw)prob.push('Last time working: '+lw.iso.slice(5,7)+'/'+lw.iso.slice(8)+'/'+lw.iso.slice(0,4));else if(lt)prob.push('Last time working: '+lt);
+    if(best&&best!==out.phone)prob.push('Best phone: '+best);
+    out.problem=prob.join('\n');
+  }
+  return out;
+}
 async function autoFillWO(){
   const text=document.getElementById('import-wo-text').value.trim();
   if(!text){toast('Please paste the warranty work order text');return;}
+  let p={};
+  try{p=readWarranty(text);}catch(e){console.error(e);}
+  if(!p.customer_name&&!p.address&&!p.swo_num){toast('Could not read that. Copy the whole warranty order and paste it again.');return;}
 
   // Always import into a BRAND NEW work order so a saved one is never overwritten
   await newWO(true);
+  const set=(id,v)=>{if(v)document.getElementById(id).value=v;};
+  set('wo-requested-by',p.customer_name);
+  set('wo-address',p.address);set('wo-department',p.address);
+  set('wo-req-phone',p.phone);set('wo-req-email',p.email);
+  set('wo-swo-num',p.swo_num);set('wo-service-fee',p.service_fee);
+  set('wo-appt-date',p.appt_date);set('wo-appt-time',p.appt_time);
+  set('wo-equip-name',p.system_type);set('wo-problem',p.problem);
+  const t=new Date();document.getElementById('wo-date').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+  if(!document.getElementById('wo-num').value)document.getElementById('wo-num').value=await getNextWONumber();
 
-  try{
-    const parsed={};
-
-    // ---- Helper: grab value after a label ----
-    function grab(label,src){
-      const rx=new RegExp(label+'\\s*[:\-]?\\s*([^\\n]+)','i');
-      const m=src.match(rx);
-      return m?m[1].trim():'';
-    }
-
-    // ---- Customer name: first line after "Customer Information" ----
-    const custSection=text.match(/Customer Information\s*([^\n]+)/i);
-    if(custSection)parsed.customer_name=custSection[1].trim();
-
-    // ---- Address: match street through zip code, stop at zip ----
-    const addrMatch=text.match(/(\d+\s+[A-Z0-9\s,\.]+(?:ST|AVE|RD|DR|LN|BLVD|WAY|CT|PL|TRLR|TRAIL|CIRCLE|CIR|PKWY)[\s\w,\.]*\d{5})/i);
-    if(addrMatch){
-      // Cut off anything after the 5-digit zip code
-      let addr=addrMatch[1].trim().replace(/(\d{5}).*$/,'$1').trim();
-      parsed.address=addr;
-    }
-
-    // ---- Phone: match labeled phone numbers only ----
-    // Must be labeled "Phone:" or "Best Phone:" to avoid matching zip codes
-    const phoneMatch=text.match(/(?:Phone|Best Phone)[:\s]+([\d\s\(\)\-\.]{10,15})/i);
-    if(phoneMatch){
-      let ph=phoneMatch[1].replace(/\D/g,'');
-      if(ph.length===10)ph='('+ph.slice(0,3)+') '+ph.slice(3,6)+'-'+ph.slice(6);
-      else if(ph.length===11&&ph[0]==='1')ph='('+ph.slice(1,4)+') '+ph.slice(4,7)+'-'+ph.slice(7);
-      parsed.phone=ph;
-    }
-
-    // ---- Email ----
-    const emailMatch=text.match(/([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/);
-    if(emailMatch)parsed.email=emailMatch[1];
-
-    // ---- SWO / Claim Number ----
-    const swoMatch=text.match(/(?:SWO\s*#?|Claim Number\s*[\-:]?)\s*(\d+)/i);
-    if(swoMatch)parsed.swo_num=swoMatch[1];
-
-    // ---- Service Call Fee ----
-    const feeMatch=text.match(/Service Call Fee\s*[\-:]?\s*\$?([\d\.]+)/i);
-    if(feeMatch)parsed.service_fee=feeMatch[1];
-
-    // ---- Appointment date ----
-    const apptMatch=text.match(/Appointment\s*[\-:]?\s*([\d]{1,2}\/[\d]{1,2}\/[\d]{4})/i);
-    if(apptMatch){
-      const parts=apptMatch[1].split('/');
-      parsed.appt_date=parts[2]+'-'+parts[0].padStart(2,'0')+'-'+parts[1].padStart(2,'0');
-    }
-
-    // ---- Time Slot ----
-    const timeMatch=text.match(/Time Slot\s*[\-:]?\s*([\d:\-\s]+(?:AM|PM)?)/i);
-    if(timeMatch)parsed.appt_time=timeMatch[1].trim();
-
-    // ---- System type ----
-    const sysMatch=text.match(/(?:System|Issue)\s*[:\-]?\s*(Plumbing[^\n]*)/i);
-    if(sysMatch)parsed.system_type=sysMatch[1].trim();
-
-    // ---- Problem description: combine Issue + More Notes ----
-    let problem='';
-    const issueMatch=text.match(/Issue\s*:\s*([^\n]+)/ig);
-    if(issueMatch){
-      issueMatch.forEach(m=>{
-        const val=m.replace(/Issue\s*:/i,'').trim();
-        if(val&&!val.toLowerCase().includes('plumbing system'))problem+=val+'\n';
-      });
-    }
-    const notesMatch=text.match(/More Notes\s*:\s*([^\n]+)/i);
-    if(notesMatch)problem+=notesMatch[1].trim();
-    if(problem)parsed.problem=problem.trim();
-
-    // ---- Last time working ----
-    const ltwMatch=text.match(/Last Time Working\s*:\s*([\d\-]+)/i);
-    if(ltwMatch)parsed.last_working=ltwMatch[1];
-
-    // ---- Fill the form ----
-    if(parsed.customer_name)document.getElementById('wo-requested-by').value=parsed.customer_name;
-    if(parsed.address){
-      document.getElementById('wo-address').value=parsed.address;
-      document.getElementById('wo-department').value=parsed.address;
-    }
-    if(parsed.phone)document.getElementById('wo-req-phone').value=parsed.phone;
-    if(parsed.email)document.getElementById('wo-req-email').value=parsed.email;
-    if(parsed.swo_num)document.getElementById('wo-swo-num').value=parsed.swo_num;
-    if(parsed.service_fee)document.getElementById('wo-service-fee').value=parsed.service_fee;
-    if(parsed.appt_date)document.getElementById('wo-appt-date').value=parsed.appt_date;
-    if(parsed.appt_time)document.getElementById('wo-appt-time').value=parsed.appt_time;
-    if(parsed.system_type)document.getElementById('wo-equip-name').value=parsed.system_type;
-    if(parsed.problem)document.getElementById('wo-problem').value=parsed.problem;
-    if(parsed.last_working)document.getElementById('wo-start-date').value=parsed.last_working;
-
-    // Set today's date
-    if(!document.getElementById('wo-date').value)
-      document.getElementById('wo-date').value=new Date().toISOString().split('T')[0];
-
-    // Auto WO number
-    if(!document.getElementById('wo-num').value){
-      const n=await getNextWONumber();
-      document.getElementById('wo-num').value=n;
-    }
-
-    closeImportWO();
-    setTimeout(()=>{refreshPhoneLinks();refreshAddrLinks();},100);
-    toast('Work order filled in! Look it over.');
-
-  }catch(e){
-    console.error(e);
-    toast('Could not parse text — check format and try again');
-  }
+  closeImportWO();
+  setTimeout(()=>{refreshPhoneLinks();refreshAddrLinks();},100);
+  const miss=[['customer_name','name'],['address','address'],['phone','phone'],['swo_num','SWO #'],['appt_date','appointment date'],['appt_time','time slot'],['problem','problem']].filter(([k])=>!p[k]).map(x=>x[1]);
+  toast(miss.length?'Filled in. Not found: '+miss.join(', '):'Work order filled in! Look it over.');
 }
 
 
