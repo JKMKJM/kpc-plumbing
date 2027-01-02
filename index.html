@@ -1352,6 +1352,7 @@ let allCustomers=[];
 let customPG=ld('kpc_custom_pg',[]);
 let pgFilter='All';
 let payFilter='all';
+function dayStr(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 let docType='invoice';
 let payStatus='unpaid';
 let payMethod='';
@@ -1362,7 +1363,7 @@ let editingCustomerId=null;
 document.getElementById('hdr-logo').src=currentLogoSrc;
 document.getElementById('biz-logo-preview').src=currentLogoSrc;
 document.getElementById('yr').textContent=new Date().getFullYear();
-document.getElementById('inv-date').value=new Date().toISOString().split('T')[0];
+document.getElementById('inv-date').value=dayStr(new Date());
 
 // Hide old duplicate payment row
 // pay status row removed
@@ -1498,7 +1499,7 @@ async function newDoc(){
   ['job-num','due-date','po-num','client-name','client-email','client-phone','client-addr','notes','amount-paid','balance-due','check-num'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('tax-rate').value=getDefaultTax();
   applyBizSettings();
-  document.getElementById('inv-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('inv-date').value=dayStr(new Date());
   setDocType('invoice');setPayStatus('unpaid');
   document.querySelectorAll('.pay-method-btn').forEach(b=>b.classList.remove('active'));
   renderItems();renderEstPhotos();
@@ -1521,7 +1522,7 @@ function showTab(t,keepJob){
   if(t==='schedule'){loadSchedule();loadTodayReminders();}
   if(t==='settings'){loadSettings();}
   if(t==='diagnostic'){showDiagHome();}
-  if(t==='workorder'){if(!document.getElementById('wo-num').value){getNextWONumber().then(n=>{if(!document.getElementById('wo-num').value)document.getElementById('wo-num').value=n;});}document.getElementById('wo-date').value=document.getElementById('wo-date').value||new Date().toISOString().split('T')[0];}
+  if(t==='workorder'){if(!document.getElementById('wo-num').value){getNextWONumber().then(n=>{if(!document.getElementById('wo-num').value)document.getElementById('wo-num').value=n;});}document.getElementById('wo-date').value=document.getElementById('wo-date').value||dayStr(new Date());}
 }
 
 function setF(f){
@@ -2522,7 +2523,7 @@ async function pePrepEstimateFromWO(d){
   document.querySelectorAll('.pay-method-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('tax-rate').value=getDefaultTax();
   if(typeof applyBizSettings==='function')applyBizSettings();
-  document.getElementById('inv-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('inv-date').value=dayStr(new Date());
   document.getElementById('inv-num').value='';
   setDocType('estimate');
   document.getElementById('client-name').value=d.requested_by||'';
@@ -3515,7 +3516,7 @@ function renderCalendar(){
   const firstDay=new Date(year,month,1).getDay();
   const daysInMonth=new Date(year,month+1,0).getDate();
   const daysInPrev=new Date(year,month,0).getDate();
-  const todayStr=now.toISOString().split('T')[0];
+  const todayStr=dayStr(now);
 
   let grid='';
   let day=1;
@@ -3530,16 +3531,16 @@ function renderCalendar(){
     if(i<firstDay){
       dayNum=daysInPrev-(firstDay-1-i);
       const d=new Date(year,month-1,dayNum);
-      dateStr=d.toISOString().split('T')[0];
+      dateStr=dayStr(d);
       isOtherMonth=true;
     } else if(day<=daysInMonth){
       dayNum=day;
-      dateStr=new Date(year,month,day).toISOString().split('T')[0];
+      dateStr=dayStr(new Date(year,month,day));
       day++;
     } else {
       dayNum=nextDay;
       const d=new Date(year,month+1,nextDay);
-      dateStr=d.toISOString().split('T')[0];
+      dateStr=dayStr(d);
       nextDay++;
       isOtherMonth=true;
     }
@@ -3609,7 +3610,7 @@ function showDayEvents(dateStr){
 }
 
 function renderUpcoming(){
-  const today=new Date().toISOString().split('T')[0];
+  const today=dayStr(new Date());
   const upcoming=calEvents
     .filter(e=>e.event_date>=today)
     .sort((a,b)=>a.event_date.localeCompare(b.event_date)||( a.start_time||'').localeCompare(b.start_time||''))
@@ -3650,7 +3651,7 @@ function openAddEvent(prefillDate){
   document.getElementById('ev-delete-btn').style.display='none';
   ['ev-title','ev-tech','ev-start','ev-end','ev-customer','ev-address','ev-phone','ev-notes'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('ev-type').value='job';
-  document.getElementById('ev-date').value=prefillDate||calSelectedDate||new Date().toISOString().split('T')[0];
+  document.getElementById('ev-date').value=prefillDate||calSelectedDate||dayStr(new Date());
   document.getElementById('event-modal').classList.add('open');
 }
 
@@ -3830,13 +3831,13 @@ function getWeekStart(dateStr){
   const day=d.getDay();
   const diff=d.getDate()-day+(day===0?-6:1);
   const mon=new Date(d.setDate(diff));
-  return mon.toISOString().split('T')[0];
+  return dayStr(mon);
 }
 
 function getWeekEnd(weekStart){
   const d=new Date(weekStart+'T12:00:00');
   d.setDate(d.getDate()+6);
-  return d.toISOString().split('T')[0];
+  return dayStr(d);
 }
 
 function formatTime(t){
@@ -3908,7 +3909,7 @@ requestNotificationPermission();
 async function checkMissedClockOut(){
   const tech=document.getElementById('ts-tech-select').value;
   if(!tech)return;
-  const today=new Date().toISOString().split('T')[0];
+  const today=dayStr(new Date());
 
   try{
     // Check Supabase for any open entries from BEFORE today
@@ -3989,7 +3990,7 @@ async function submitFixClockOut(entryId, entryDate){
 // ---- Load Timesheet ----
 async function loadTimesheet(){
   loadJobDropdown(); // Load job list for dropdown
-  const today=new Date().toISOString().split('T')[0];
+  const today=dayStr(new Date());
   tsWeekStart=getWeekStart(today);
 
   // Set default tech
@@ -4009,7 +4010,7 @@ async function loadTimesheet(){
 
 async function restoreClockState(){
   const tech=document.getElementById('ts-tech-select').value;
-  const today=new Date().toISOString().split('T')[0];
+  const today=dayStr(new Date());
   const date=document.getElementById('ts-date').value||today;
   if(!tech)return;
 
@@ -4456,7 +4457,7 @@ function editTimeEntry(id){
 
 // ---- Schedule ----
 async function loadSchedule(){
-  const today=new Date().toISOString().split('T')[0];
+  const today=dayStr(new Date());
   if(!scheduleDate)scheduleDate=today;
   document.getElementById('sched-date').value=scheduleDate;
   await fetchSchedule();
@@ -4527,7 +4528,7 @@ function startTimerFromSchedule(id){
   showTab('timesheet');
   document.getElementById('ts-job-desc').value=job.job_title||'';
   document.getElementById('ts-wo-num').value=job.wo_num||'';
-  document.getElementById('ts-date').value=job.schedule_date||new Date().toISOString().split('T')[0];
+  document.getElementById('ts-date').value=job.schedule_date||dayStr(new Date());
   if(job.technician)document.getElementById('ts-tech-select').value=job.technician;
   // Auto clock in
   clockIn();
@@ -4540,7 +4541,7 @@ function openAddSchedule(prefillDate){
   document.getElementById('sched-tech').value=TECH_LIST[0];
   document.getElementById('sched-type').value='job';
   document.getElementById('sched-status').value='pending';
-  document.getElementById('sched-entry-date').value=prefillDate||scheduleDate||new Date().toISOString().split('T')[0];
+  document.getElementById('sched-entry-date').value=prefillDate||scheduleDate||dayStr(new Date());
   document.getElementById('sched-modal').classList.add('open');
 }
 
@@ -4664,7 +4665,7 @@ async function deleteScheduleEntry(){
 function changeschedDay(dir){
   const d=new Date(document.getElementById('sched-date').value+'T12:00:00');
   d.setDate(d.getDate()+dir);
-  document.getElementById('sched-date').value=d.toISOString().split('T')[0];
+  document.getElementById('sched-date').value=dayStr(d);
   fetchSchedule();
 }
 
@@ -4674,7 +4675,7 @@ let jobDropdownList=[];
 
 async function loadJobDropdown(){
   try{
-    const today=new Date().toISOString().split('T')[0];
+    const today=dayStr(new Date());
     const{data:sched}=await sb.from('schedules')
       .select('job_title,wo_num,customer_name,technician,schedule_date')
       .gte('schedule_date',today)
@@ -5139,10 +5140,10 @@ async function exportPayrollPDF(){
 async function loadAllScheduled(){
   setSyncStatus('syncing');
   try{
-    const today=new Date().toISOString().split('T')[0];
+    const today=dayStr(new Date());
     // Load past 7 days and next 30 days
-    const from=new Date(Date.now()-7*86400000).toISOString().split('T')[0];
-    const to=new Date(Date.now()+30*86400000).toISOString().split('T')[0];
+    const from=dayStr(new Date(Date.now()-7*86400000));
+    const to=dayStr(new Date(Date.now()+30*86400000));
     const{data,error}=await sb.from('schedules')
       .select('*')
       .gte('schedule_date',from)
@@ -7220,7 +7221,7 @@ async function exportQBIIF(){
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
   a.href=url;
-  a.download='KPC-Plumbing-QB-'+new Date().toISOString().split('T')[0]+'.iif';
+  a.download='KPC-Plumbing-QB-'+dayStr(new Date())+'.iif';
   a.click();
   URL.revokeObjectURL(url);
   toast('Exported '+invCount+' invoices + '+estCount+' estimates to QuickBooks! ✅');
@@ -7291,7 +7292,7 @@ async function exportInvoicesCSV(){
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
   a.href=url;
-  const dateStr=new Date().toISOString().split('T')[0];
+  const dateStr=dayStr(new Date());
   a.download=`KPC-Plumbing-Invoices-${dateStr}.csv`;
   a.click();
   URL.revokeObjectURL(url);
@@ -7412,7 +7413,7 @@ function deleteQuickNote(i){
 // FEATURE: APPOINTMENT REMINDERS
 // ============================================================
 async function loadTodayReminders(){
-  const today=new Date().toISOString().split('T')[0];
+  const today=dayStr(new Date());
   try{
     // Only pull from schedules — WO saves already create schedule entries
     const{data:sched}=await sb.from('schedules')
@@ -8515,7 +8516,7 @@ async function newWO(silent){
   startWOSession(null);
   const session=woSession;
   const blank={};Object.keys(WO_FIELDS).forEach(k=>blank[k]='');
-  applyWOFields({...blank,priority:'Low',wo_status:'open',status:'incomplete',wo_date:new Date().toISOString().split('T')[0],parts:[],tech_signature:'',supervisor_signature:'',wo_photos:[],checklist:{},quick_notes:[]});
+  applyWOFields({...blank,priority:'Low',wo_status:'open',status:'incomplete',wo_date:dayStr(new Date()),parts:[],tech_signature:'',supervisor_signature:'',wo_photos:[],checklist:{},quick_notes:[]});
   const eb=document.getElementById('wo-error-banner');if(eb)eb.style.display='none';
   woRebase();woLoading=false;
   refreshPhoneLinks();refreshAddrLinks();
@@ -8796,7 +8797,7 @@ async function downloadBackup(){
       if(t==='settings')rows=rows.filter(r=>r.setting_key!=='app_pin');
       out.tables[t]=rows;
     }
-    const name='KPC-Backup-'+new Date().toISOString().split('T')[0]+'.json';
+    const name='KPC-Backup-'+dayStr(new Date())+'.json';
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download=name;
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
     setSyncStatus('ok');
