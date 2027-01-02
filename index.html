@@ -8237,12 +8237,13 @@ async function putJobStatus(id,status){
   }
 }
 function redrawJobs(){savedCount();renderJobs();if(openJobId)renderJobPage();renderStrips();}
-async function jobAction(id,fn){
+async function jobAction(id,fn,onCode){
   setSyncStatus('syncing');
   try{
     if(currentWOId===id&&!(await flushWO()))throw new Error('your latest changes have not uploaded yet. Try again when you have signal.');
     await fn();setSyncStatus('ok');redrawJobs();return true;
-  }catch(e){setSyncStatus('error');console.error(e);alert('Nothing was changed: '+e.message);return false;}
+  }catch(e){if(e.kind==='code'&&onCode){setSyncStatus('ok');walkAskCode('This job has a voice recording. Type the walkthrough passcode to finish deleting it.',onCode);return false;}
+    setSyncStatus('error');console.error(e);alert('Nothing was changed: '+e.message);return false;}
 }
 async function finishJob(id){
   if(currentDocId)await flushDoc();
@@ -8290,15 +8291,15 @@ async function restoreJob(id){
   });
   if(ok){toast('Job is back ✅');if(!openJobId)setJobsView(jobState(wo));}
 }
-async function deleteJobForever(id){
+async function deleteJobForever(id,sure){
   const wo=allWOs.find(w=>w.id===id);if(!wo||jobState(wo)!=='trash')return;
-  if(!confirm('Delete '+jobName(wo)+' ('+(wo.wo_num||'')+') FOREVER?\n\nThis cannot be undone. Its invoices and estimates stay in your Saved list.'))return;
+  if(!sure&&!confirm('Delete '+jobName(wo)+' ('+(wo.wo_num||'')+') FOREVER?\n\nThis cannot be undone. Its invoices and estimates stay in your Saved list.'))return;
   const ok=await jobAction(id,async()=>{
     await walkDeleteForJob(id);
     await must(sb.from('work_orders').delete().eq('id',id));
     await sb.from('settings').delete().in('setting_key',['wo_trash_'+id,'wo_extra_'+id]);
     allWOs=allWOs.filter(w=>w.id!==id);
-  });
+  },()=>deleteJobForever(id,true));
   if(ok){if(openJobId)showJobsList();toast('Deleted');}
 }
 
